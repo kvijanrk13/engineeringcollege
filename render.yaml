@@ -37,6 +37,8 @@ services:
         value: "False"
       - key: RENDER
         value: "True"
+      - key: ADMIN_URL
+        generateValue: true
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY
@@ -56,9 +58,9 @@ services:
       - key: PHONEPE_CALLBACK_PASSWORD
         sync: false
       - key: ALLOWED_HOSTS
-        value: "kvkprojects.onrender.com,anrkitdept.onrender.com"
+        value: "engineeringcollege.onrender.com,kvkprojects.onrender.com,anrkitdept.onrender.com"
       - key: CSRF_TRUSTED_ORIGINS
-        value: "https://kvkprojects.onrender.com,https://anrkitdept.onrender.com"
+        value: "https://engineeringcollege.onrender.com,https://kvkprojects.onrender.com,https://anrkitdept.onrender.com"
       - key: PYTHON_VERSION
         value: "3.10.11"
       - key: DJANGO_SUPERUSER_USERNAME

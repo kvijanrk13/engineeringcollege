@@ -210,7 +210,7 @@ CONTENT_SECURITY_POLICY = {
 
 # CSP for report-only mode in development
 if DEBUG:
-    CONTENT_SECURITY_POLICY['REPORT_ONLY'] = True
+    CONTENT_SECURITY_POLICY_REPORT_ONLY = True
 
 # ================================
 # ADDITIONAL SECURITY HEADERS
