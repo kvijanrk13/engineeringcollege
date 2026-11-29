@@ -47,6 +47,16 @@ img,a{
   opacity:0.6!important;
 }
 
+/* Canvas watermark - rendered via JS for dynamic sizing */
+#moocs-canvas-watermark{
+  position:fixed!important;
+  top:0!important;left:0!important;
+  width:100vw!important;height:100vh!important;
+  z-index:2147483645!important;
+  pointer-events:none!important;
+  opacity:0.1!important;
+}
+
 .moocs-screenshot-overlay{
   position:fixed!important;
   top:0!important;left:0!important;
@@ -54,4 +64,10 @@ img,a{
   z-index:2147483647!important;
   pointer-events:none!important;
   background:rgba(216,59,80,0.03)!important;
+}
+
+/* Blur effect when screenshot detected */
+body.moocs-blurred {
+  filter: blur(8px) !important;
+  transition: filter 0.3s !important;
 }
