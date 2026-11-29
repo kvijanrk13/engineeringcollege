@@ -12306,3 +12306,23 @@ def csrf_failure(request, reason=""):
         'message': 'Your session may have expired or the form was tampered with. Please try again.',
     }
     return render(request, 'dashboard/csrf_failure.html', context, status=403)
+
+
+def ratelimited_view(request, exception=None):
+    """
+    View for handling rate-limited requests (429 Too Many Requests).
+    Used by django-ratelimit when RATELIMIT_VIEW is set.
+    """
+    logger = logging.getLogger('django.security')
+    logger.warning(
+        f"Rate limit exceeded: Path: {request.path} | "
+        f"Method: {request.method} | "
+        f"IP: {request.META.get('REMOTE_ADDR', 'Unknown')} | "
+        f"User-Agent: {request.META.get('HTTP_USER_AGENT', 'None')}"
+    )
+
+    context = {
+        'title': 'Too Many Requests',
+        'message': 'You have made too many requests. Please try again later.',
+    }
+    return render(request, 'dashboard/ratelimited.html', context, status=429)

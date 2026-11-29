@@ -116,6 +116,8 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Force HTTPS in production - cannot be disabled via env var
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
+    # Exempt health check from SSL redirect (Render health checks may use HTTP)
+    SECURE_REDIRECT_EXEMPT = [r'^health/']
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     
@@ -160,7 +162,7 @@ if not DEBUG:
     
     # Session security
     SESSION_EXPIRE_AT_BROWSER_CLOSE = True
-    SESSION_COOKIE_AGE = 3600  # 1 hour
+    SESSION_COOKIE_AGE = 1800  # 30 minutes (reduced from 1 hour)
     SESSION_SAVE_EVERY_REQUEST = True
     
     # CSRF protection
@@ -187,11 +189,13 @@ else:
 # CONTENT SECURITY POLICY (CSP)
 # ================================
 # Strict CSP to prevent XSS attacks
+# NOTE: 'unsafe-inline' and 'unsafe-eval' are REQUIRED for Google Sign-In and some inline scripts.
+# To further harden, migrate to nonce-based CSP or move all JS to external files.
 CONTENT_SECURITY_POLICY = {
     'DIRECTIVES': {
         'default-src': ["'self'"],
-        'script-src': ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com'],
-        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'],
+        'script-src': ["'self'", 'https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com'],
+        'style-src': ["'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'],
         'img-src': ["'self'", 'data:', 'https:', 'https://res.cloudinary.com', 'https://anurag.ac.in'],
         'font-src': ["'self'", 'https://fonts.gstatic.com', 'https://fonts.googleapis.com', 'data:'],
         'connect-src': ["'self'", 'https://api.cloudinary.com', 'https://res.cloudinary.com'],
@@ -200,6 +204,7 @@ CONTENT_SECURITY_POLICY = {
         'frame-ancestors': ["'none'"],
         'base-uri': ["'self'"],
         'object-src': ["'none'"],
+        'upgrade-insecure-requests': [],
     }
 }
 
@@ -355,6 +360,7 @@ AUTH_PASSWORD_VALIDATORS = [
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
+DATA_UPLOAD_MAX_NUMBER_FILES = 10  # Limit number of files per request
 
 # Allowed upload extensions (configure in views/forms)
 ALLOWED_UPLOAD_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.png', '.jpg', '.jpeg', '.gif', '.webp']
@@ -366,6 +372,34 @@ ALLOWED_UPLOAD_MIME_TYPES = [
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'image/png', 'image/jpeg', 'image/gif', 'image/webp',
 ]
+
+# ================================
+# PRODUCTION SECURITY VALIDATION
+# ================================
+if not DEBUG:
+    # Fail if critical security settings are not enabled in production
+    _required_production_settings = [
+        ('SECURE_SSL_REDIRECT', True),
+        ('SESSION_COOKIE_SECURE', True),
+        ('CSRF_COOKIE_SECURE', True),
+        ('SECURE_HSTS_SECONDS', 31536000),
+        ('SECURE_CONTENT_TYPE_NOSNIFF', True),
+        ('SECURE_REFERRER_POLICY', 'strict-origin-when-cross-origin'),
+    ]
+    for setting_name, expected_value in _required_production_settings:
+        actual_value = globals().get(setting_name)
+        if actual_value != expected_value:
+            raise RuntimeError(
+                f"SECURITY ERROR: {setting_name} must be {expected_value} in production, got {actual_value}"
+            )
+
+    # Ensure ALLOWED_HOSTS does not contain wildcard
+    if '*' in ALLOWED_HOSTS:
+        raise RuntimeError("SECURITY ERROR: ALLOWED_HOSTS must not contain '*' in production!")
+
+    # Ensure SECRET_KEY is not the default dev key
+    if SECRET_KEY == 'django-insecure-dev-key-for-local-development-only':
+        raise RuntimeError("SECURITY ERROR: Default SECRET_KEY detected in production!")
 
 # ================================
 # SECURITY LOGGING - ENHANCED
@@ -440,11 +474,17 @@ LOGGING = {
 }
 
 # ================================
-# RATE LIMITING (if django-ratelimit installed)
+# RATE LIMITING (django-ratelimit)
 # ================================
-# RATELIMIT_ENABLE = True
-# RATELIMIT_USE_CACHE = 'default'
-# RATELIMIT_VIEW = 'dashboard.views.ratelimited_view'
+RATELIMIT_ENABLE = True
+RATELIMIT_USE_CACHE = 'default'
+RATELIMIT_VIEW = 'dashboard.views.ratelimited_view'
+
+# Rate limit keys for common attack vectors
+# - login: 5 attempts per minute per IP
+# - register: 3 attempts per minute per IP
+# - password_reset: 3 attempts per minute per IP
+# - api: 100 requests per minute per IP
 
 # ================================
 # CACHING FOR RATE LIMITING
@@ -455,6 +495,22 @@ CACHES = {
         'LOCATION': 'unique-snowflake',
     }
 }
+
+# ================================
+# STATIC AND MEDIA FILES
+# ================================
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
+
+# Media files (user uploads)
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# Whitenoise configuration for serving static files in production
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # ================================
 # SECURE DEFAULTS FOR FORMS
