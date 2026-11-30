@@ -202,7 +202,7 @@ CONTENT_SECURITY_POLICY = {
         'style-src': ["'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'],
         'img-src': ["'self'", 'data:', 'https:', 'https://res.cloudinary.com', 'https://anurag.ac.in'],
         'font-src': ["'self'", 'https://fonts.gstatic.com', 'https://fonts.googleapis.com', 'data:'],
-        'connect-src': ["'self'", 'https://api.cloudinary.com', 'https://res.cloudinary.com'],
+        'connect-src': ["'self'", 'https://api.cloudinary.com', 'https://res.cloudinary.com', 'https://oauth2.googleapis.com', 'https://www.googleapis.com'],
         'frame-src': ["'self'", 'https://accounts.google.com', 'https://www.google.com'],
         'form-action': ["'self'"],
         'frame-ancestors': ["'none'"],
