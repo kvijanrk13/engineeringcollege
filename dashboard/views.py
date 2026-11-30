@@ -3563,6 +3563,7 @@ def google_callback(request):
             request.session['moocs_gmail_email'] = email
             request.session['google_oauth_email'] = email
             request.session['google_oauth_name'] = profile.get('name', '')
+            return redirect('/MOOCS')
 
         if state_payload.get('target') == 'exambranch':
             request.session['exam_branch_gmail_verified'] = True
