@@ -157,8 +157,12 @@ if not DEBUG:
     # Cookie security
     SESSION_COOKIE_HTTPONLY = True
     CSRF_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Strict'
-    CSRF_COOKIE_SAMESITE = 'Strict'
+    # Lax allows the session cookie to be sent on cross-site top-level
+    # navigations, which is required for Google OAuth callbacks to work.
+    # Strict breaks the MOOCS sign-in flow because Render's load balancer
+    # and the Google redirect strip the Strict cookie on the callback.
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    CSRF_COOKIE_SAMESITE = 'Lax'
     
     # Session security
     SESSION_EXPIRE_AT_BROWSER_CLOSE = True
