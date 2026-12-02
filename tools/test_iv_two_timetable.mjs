@@ -60,7 +60,7 @@ function getShortSubjectLabel(value) {
 }
 function getFacultyScheduleKey(selection) { return selection.facultyKey || ''; }
 function getStandardLabRoomNumber() { return ''; }
-function isLaboratorySubject() { return false; }
+function isLaboratorySubject(value) { return /LAB(?:ORATORY)?/i.test(value || ''); }
 function isR25TwoOneITContext() { return false; }
 function isR25TwoOneAIMLContext() { return false; }
 function isR25TwoTwoITContext() { return false; }
@@ -74,8 +74,9 @@ const builderContext = vm.createContext({});
 vm.runInContext(
   builderStubs +
   extractFunction('isR22ThreeTwoITInternship') +
+  extractFunction('isR22ThreeTwoITSeminarOrMentoring') +
   extractFunction('buildClassAssignments') +
-  '\nglobalThis.build = buildClassAssignments; globalThis.isITInternship = isR22ThreeTwoITInternship;',
+  '\nglobalThis.build = buildClassAssignments; globalThis.isITInternship = isR22ThreeTwoITInternship; globalThis.isSeminarOrMentoring = isR22ThreeTwoITSeminarOrMentoring;',
   builderContext
 );
 
@@ -85,10 +86,11 @@ for (const branch of ['IT', 'AIML']) {
     subjectName: internshipSubject,
     facultyKey: 'internship-faculty'
   }], { regulation: 'R22', year: '3', semester: '2', branch });
-  assert.equal(internshipAssignments.length, 1);
-  assert.equal(internshipAssignments[0].displayName, 'INTERNSHIP');
-  assert.equal(internshipAssignments[0].targetHours, 2);
-  assert.equal(internshipAssignments[0].isLab, true);
+  const internshipAssignment = internshipAssignments.find(assignment => assignment.displayName === 'INTERNSHIP');
+  assert.ok(internshipAssignment);
+  assert.equal(internshipAssignment.targetHours, 2);
+  assert.equal(internshipAssignment.isLab, true);
+  assert.equal(internshipAssignments.length, branch === 'IT' ? 2 : 1);
 }
 const itThreeTwoContext = { regulation: 'R22', year: '3', semester: '2', branch: 'IT' };
 assert.equal(builderContext.isITInternship(itThreeTwoContext, 'CS606PW', internshipSubject), true);
@@ -98,15 +100,48 @@ assert.equal(builderContext.isITInternship(
   'CS606PW',
   internshipSubject
 ), false);
+const mentoringAssignments = builderContext.build([
+  { subjectName: 'SPORTS' },
+  { subjectName: 'LIBRARY' },
+  { subjectName: 'MENTORING' },
+  { subjectName: 'SEMINAR' }
+], itThreeTwoContext);
+assert.equal(mentoringAssignments.filter(builderContext.isSeminarOrMentoring).length, 1);
+assert.equal(
+  mentoringAssignments.find(builderContext.isSeminarOrMentoring).displayName,
+  'MENTORING'
+);
+
+const r22ThreeTwoITSelections = [
+  ...Array.from({ length: 5 }, (_, index) => ({ subjectName: `Theory Subject ${index + 1}` })),
+  { subjectName: 'Machine Learning Laboratory' },
+  { subjectName: 'Software Networks Laboratory' },
+  { subjectName: 'AECS Laboratory' },
+  { subjectCode: 'CS606PW', subjectName: internshipSubject },
+  { subjectName: 'SPORTS' },
+  { subjectName: 'LIBRARY' }
+];
+const r22ThreeTwoITAssignments = builderContext.build(r22ThreeTwoITSelections, itThreeTwoContext);
+assert.equal(r22ThreeTwoITAssignments.filter(assignment => !assignment.isLab && !assignment.isActivity).length, 5);
+assert.ok(r22ThreeTwoITAssignments
+  .filter(assignment => !assignment.isLab && !assignment.isActivity)
+  .every(assignment => assignment.targetHours === 5));
+assert.equal(r22ThreeTwoITAssignments.filter(assignment => assignment.isLab).length, 4);
+assert.equal(r22ThreeTwoITAssignments.filter(assignment => assignment.isActivity).length, 3);
+assert.equal(r22ThreeTwoITAssignments.reduce((total, assignment) => total + assignment.targetHours, 0), 36);
 
 const storageContext = vm.createContext({
-  previousTimeTableStorageKey: 'examBranchTimeTableDataR22DataMiningLabV23',
-  timeTableStorageKey: 'examBranchTimeTableDataR22ThreeTwoITInternshipV24',
+  previousTimeTableStorageKeys: [
+    'examBranchTimeTableDataR22ThreeTwoITInternshipV24',
+    'examBranchTimeTableDataR22DataMiningLabV23'
+  ],
+  timeTableStorageKey: 'examBranchTimeTableDataR22ThreeTwoITSeminarV25',
   localStorage: new Map([
     ['examBranchTimeTableDataR22DataMiningLabV23', 'main timetable'],
     ['examBranchTimeTableDataR22DataMiningLabV23.person.1', 'person one timetable'],
     ['examBranchTimeTableDataR22DataMiningLabV23.person.2', 'person two timetable'],
-    ['examBranchTimeTableDataR22ThreeTwoITInternshipV24', 'newer main timetable']
+    ['examBranchTimeTableDataR22ThreeTwoITInternshipV24', 'newer main timetable'],
+    ['examBranchTimeTableDataR22ThreeTwoITInternshipV24.person.1', 'newer person one timetable']
   ])
 });
 vm.runInContext(`
@@ -125,9 +160,9 @@ function getTimeTableStorageKey(person) {
 ` + extractFunction('migratePreviousTimeTableData') + '\nmigratePreviousTimeTableData();',
   storageContext
 );
-assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITInternshipV24'), 'newer main timetable');
-assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITInternshipV24.person.1'), 'person one timetable');
-assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITInternshipV24.person.2'), 'person two timetable');
+assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITSeminarV25'), 'newer main timetable');
+assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITSeminarV25.person.1'), 'newer person one timetable');
+assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITSeminarV25.person.2'), 'person two timetable');
 assert.equal(storageContext.storedValues.has('examBranchTimeTableDataR22DataMiningLabV23'), false);
 assert.equal(storageContext.storedValues.has('examBranchTimeTableDataR22DataMiningLabV23.person.1'), false);
 assert.equal(storageContext.storedValues.has('examBranchTimeTableDataR22DataMiningLabV23.person.2'), false);
@@ -213,10 +248,28 @@ function requiresMorningTheoryCoverage(context) { return context.year === '4' &&
 `;
 const generatorContext = vm.createContext({ console, Math });
 vm.runInContext(
-  generatorStubs + extractFunction('generateBalancedClassTimeTable') +
+  generatorStubs + extractFunction('isR22ThreeTwoITSeminarOrMentoring') +
+  extractFunction('generateBalancedClassTimeTable') +
   '\nglobalThis.generate = generateBalancedClassTimeTable;',
   generatorContext
 );
+
+const r22ThreeTwoITSlots = days.flatMap(day => periodOrder.map(period => ({
+  value: '',
+  dataset: { day, period },
+  cell: { style: { display: 'table-cell' }, colSpan: 1 }
+})));
+generatorContext.setActiveSlots(r22ThreeTwoITSlots);
+const r22ThreeTwoITResult = generatorContext.generate(
+  { ...itThreeTwoContext, slots: r22ThreeTwoITSlots },
+  r22ThreeTwoITAssignments,
+  new Map(),
+  null
+);
+assert.equal(r22ThreeTwoITResult.totalHours, 36);
+for (const assignment of r22ThreeTwoITAssignments) {
+  assert.equal(r22ThreeTwoITResult.counts[assignment.subjectName], assignment.targetHours);
+}
 
 for (const branch of ['IT', 'AIML']) {
   const context = { regulation: 'R22', year: '3', semester: '2', branch };
@@ -232,8 +285,11 @@ for (const branch of ['IT', 'AIML']) {
   })));
   generatorContext.setActiveSlots(slots);
   const result = generatorContext.generate({ ...context, slots }, assignments, new Map(), null);
-  assert.equal(result.totalHours, 2);
+  assert.equal(result.totalHours, branch === 'IT' ? 3 : 2);
   assert.equal(result.counts[internshipSubject], 2);
+  if (branch === 'IT') {
+    assert.equal(result.counts.SEMINAR, 1);
+  }
   assert.equal(result.labMergedCount, 1);
   const internshipStart = slots.find(slot => slot.value === 'INTERNSHIP');
   assert.ok(internshipStart, `${branch} should schedule Internship`);

@@ -2538,8 +2538,11 @@ Exam Branch
         };
         let activeEvaluationSheet = '1';
         const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22'];
-        const previousTimeTableStorageKey = 'examBranchTimeTableDataR22DataMiningLabV23';
-        const timeTableStorageKey = 'examBranchTimeTableDataR22ThreeTwoITInternshipV24';
+        const previousTimeTableStorageKeys = [
+            'examBranchTimeTableDataR22ThreeTwoITInternshipV24',
+            'examBranchTimeTableDataR22DataMiningLabV23'
+        ];
+        const timeTableStorageKey = 'examBranchTimeTableDataR22ThreeTwoITSeminarV25';
         const timeTablePersonStorageKey = 'examBranchActiveTimeTablePerson';
         const subjectSelectionStorageKey = 'examBranchFacultySubjectSelection';
         const labTimeTablePurgeFlag = 'examBranchLabTimeTablePurgeV1';
@@ -2567,17 +2570,19 @@ Exam Branch
 
         function migratePreviousTimeTableData() {
             ['', '1', '2'].forEach(function (person) {
-                const previousKey = previousTimeTableStorageKey +
-                    (person === '1' || person === '2' ? '.person.' + person : '');
                 const currentKey = getTimeTableStorageKey(person);
-                const previousData = localStorage.getItem(previousKey);
-                if (previousData === null) {
-                    return;
-                }
-                if (localStorage.getItem(currentKey) === null) {
-                    localStorage.setItem(currentKey, previousData);
-                }
-                localStorage.removeItem(previousKey);
+                previousTimeTableStorageKeys.forEach(function (previousBaseKey) {
+                    const previousKey = previousBaseKey +
+                        (person === '1' || person === '2' ? '.person.' + person : '');
+                    const previousData = localStorage.getItem(previousKey);
+                    if (previousData === null) {
+                        return;
+                    }
+                    if (localStorage.getItem(currentKey) === null) {
+                        localStorage.setItem(currentKey, previousData);
+                    }
+                    localStorage.removeItem(previousKey);
+                });
             });
         }
 
@@ -10517,6 +10522,11 @@ const savedSelections = getTimeTableSelections();
                 normalizedName.indexOf('INTERNSHIP') !== -1;
         }
 
+        function isR22ThreeTwoITSeminarOrMentoring(assignment) {
+            const name = normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName);
+            return name === 'SEMINAR' || name === 'MENTORING';
+        }
+
         function isR22ThreeTwoAIMLInternship(subjectName) {
             const normalizedName = normalizeSubjectNameForSchedule(subjectName);
             return normalizedName === 'INTERNSHIP' || normalizedName === 'INT' || normalizedName.indexOf('INTERNSHIP') !== -1;
@@ -10579,6 +10589,28 @@ const savedSelections = getTimeTableSelections();
                     placedHours: 0
                 });
             });
+            if (isR22ThreeTwoITContext(context)) {
+                const seminarOrMentoring = Array.from(assignmentMap.entries()).filter(function (entry) {
+                    return isR22ThreeTwoITSeminarOrMentoring(entry[1]);
+                });
+                if (!seminarOrMentoring.length) {
+                    assignmentMap.set('SEMINAR', {
+                        selection: null,
+                        subjectName: 'SEMINAR',
+                        displayName: 'SEMINAR',
+                        facultyKey: '',
+                        labRoomNumber: '',
+                        isLab: false,
+                        isActivity: true,
+                        targetHours: 1,
+                        placedHours: 0
+                    });
+                } else {
+                    seminarOrMentoring.slice(1).forEach(function (entry) {
+                        assignmentMap.delete(entry[0]);
+                    });
+                }
+            }
             return Array.from(assignmentMap.values());
         }
 
@@ -11632,11 +11664,14 @@ const savedSelections = getTimeTableSelections();
                 return isProjectStageTwoSubject(assignment.subjectName || assignment.displayName);
             });
             const isThreeTwoITOrAIML = isR22ThreeTwoITContext(context) || isR22ThreeTwoAIMLContext(context);
+            const threeTwoITSeminarOrMentoring = otherActivities.filter(isR22ThreeTwoITSeminarOrMentoring);
             const hasRequiredThreeTwoLoad = isThreeTwoITOrAIML &&
                 theory.length === 5 && theory.every(function (assignment) { return targetOf(assignment) === 5; }) &&
                 labs.length === 4 && labs.every(function (assignment) { return targetOf(assignment) === 2; }) &&
                 sports.length + otherActivities.length === 3 &&
-                sports.concat(otherActivities).every(function (assignment) { return targetOf(assignment) === 1; });
+                sports.concat(otherActivities).every(function (assignment) { return targetOf(assignment) === 1; }) &&
+                (!isR22ThreeTwoITContext(context) ||
+                    (threeTwoITSeminarOrMentoring.length === 1 && targetOf(threeTwoITSeminarOrMentoring[0]) === 1));
             const isR25TwoTwo = isR25TwoTwoITContext(context) || isR25TwoTwoAIMLContext(context);
             const hasRequiredTwoTwoLoad = isR25TwoTwo &&
                 theory.length === 6 && theory.every(function (assignment) { return targetOf(assignment) === 4; }) &&
