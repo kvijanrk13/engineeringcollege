@@ -2539,10 +2539,11 @@ Exam Branch
         let activeEvaluationSheet = '1';
         const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22'];
         const previousTimeTableStorageKeys = [
+            'examBranchTimeTableDataR22ThreeTwoITSeminarV25',
             'examBranchTimeTableDataR22ThreeTwoITInternshipV24',
             'examBranchTimeTableDataR22DataMiningLabV23'
         ];
-        const timeTableStorageKey = 'examBranchTimeTableDataR22ThreeTwoITSeminarV25';
+        const timeTableStorageKey = 'examBranchTimeTableDataR22ThreeTwoITFixedActivitiesV26';
         const timeTablePersonStorageKey = 'examBranchActiveTimeTablePerson';
         const subjectSelectionStorageKey = 'examBranchFacultySubjectSelection';
         const labTimeTablePurgeFlag = 'examBranchLabTimeTablePurgeV1';
@@ -10556,14 +10557,16 @@ const savedSelections = getTimeTableSelections();
                 const isR25TwoTwo = isR25TwoTwoIT || isR25TwoTwoAIML;
                 const isR22ThreeTwoAIML = isR22ThreeTwoAIMLContext(context);
                 const isR22FourTwo = isR22FourTwoContext(context);
+                const isR22ThreeTwoIT = isR22ThreeTwoITContext(context);
                 const isProjectStageTwo = isR22FourTwo && isProjectStageTwoSubject(subjectName);
                 const isFourTwoSeminar = isR22FourTwo &&
                     normalizeSubjectNameForSchedule(displayName) === 'SEMINAR';
                 const isThreeTwoSeminar = (isR22ThreeTwoAIML && isR22ThreeTwoAIMLSeminar(displayName)) ||
-                    (isR22ThreeTwoITContext(context) && normalizeSubjectNameForSchedule(displayName) === 'SEMINAR');
-                const isActivity = /^(SPORTS|LIBRARY|MENTORING|EVS\/IKS|VEGS)$/i.test(displayName) ||
-                    isThreeTwoSeminar || isProjectStageTwo || isFourTwoSeminar;
-                const isR22ThreeTwoIT = isR22ThreeTwoITContext(context);
+                    (isR22ThreeTwoIT && normalizeSubjectNameForSchedule(displayName) === 'SEMINAR');
+                const isActivity = isR22ThreeTwoIT
+                    ? /^(SPORTS|LIBRARY|MENTORING|SEMINAR)$/i.test(displayName)
+                    : (/^(SPORTS|LIBRARY|MENTORING|EVS\/IKS|VEGS)$/i.test(displayName) ||
+                        isThreeTwoSeminar || isProjectStageTwo || isFourTwoSeminar);
                 const isInternship = (isR22ThreeTwoIT &&
                     isR22ThreeTwoITInternship(context, selection.subjectCode, subjectName)) ||
                     normalizeSubjectNameForSchedule(selection.subjectCode || '') === 'CS606PW' ||
@@ -10590,6 +10593,21 @@ const savedSelections = getTimeTableSelections();
                 });
             });
             if (isR22ThreeTwoITContext(context)) {
+                ['SPORTS', 'LIBRARY'].forEach(function (label) {
+                    if (!assignmentMap.has(label)) {
+                        assignmentMap.set(label, {
+                            selection: null,
+                            subjectName: label,
+                            displayName: label,
+                            facultyKey: '',
+                            labRoomNumber: '',
+                            isLab: false,
+                            isActivity: true,
+                            targetHours: 1,
+                            placedHours: 0
+                        });
+                    }
+                });
                 const seminarOrMentoring = Array.from(assignmentMap.entries()).filter(function (entry) {
                     return isR22ThreeTwoITSeminarOrMentoring(entry[1]);
                 });
