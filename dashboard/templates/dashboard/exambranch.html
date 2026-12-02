@@ -1983,6 +1983,14 @@ Exam Branch
                                     <label for="subjectPreviousResult" class="form-label">PREVIOUS RESULT</label>
                                     <input type="text" id="subjectPreviousResult" class="form-control subject-selection-input" placeholder="Example: 86%" />
                                 </div>
+                                <div>
+                                    <label for="subjectSelectionPerson" class="form-label">PERSON</label>
+                                    <select id="subjectSelectionPerson" class="form-select subject-selection-input">
+                                        <option value="">Select Person</option>
+                                        <option value="1">1</option>
+                                        <option value="2">2</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div class="subject-selection-actions">
@@ -2032,11 +2040,12 @@ Exam Branch
                                         <th>Lab Room Number</th>
                                         <th>Times Taught</th>
                                         <th>Previous Result / Action</th>
+                                        <th>PERSON</th>
                                     </tr>
                                 </thead>
                                 <tbody id="subjectSelectionPreviewBody">
                                     <tr>
-                                        <td colspan="12" class="text-center text-muted">No subject selection saved yet.</td>
+                                        <td colspan="13" class="text-center text-muted">No subject selection saved yet.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -2728,7 +2737,8 @@ Exam Branch
             subjectName: document.getElementById('subjectSelectionName'),
             labRoomNumber: document.getElementById('subjectLabRoomNumber'),
             timesTaught: document.getElementById('subjectTimesTaught'),
-            previousResult: document.getElementById('subjectPreviousResult')
+            previousResult: document.getElementById('subjectPreviousResult'),
+            person: document.getElementById('subjectSelectionPerson')
         };
         const periodOrder = ['9:30-10:30', '10:30-11:30', '11:40-12:40', '1:20-2:15', '2:15-3:10', '3:15-4:10'];
         const departmentBranches = ['CSE', 'AIML', 'IT', 'ECE', 'EEE', 'CE', 'MECH', 'H&S', 'MBA'];
@@ -8166,6 +8176,7 @@ const savedSelections = getStoredSubjectSelections();
                 labRoomNumber: subjectSelectionFields.labRoomNumber.value,
                 timesTaught: subjectSelectionFields.timesTaught.value.trim(),
                 previousResult: subjectSelectionFields.previousResult.value.trim(),
+                person: subjectSelectionFields.person.value,
                 savedAt: new Date().toISOString()
             };
         }
@@ -8182,6 +8193,7 @@ const savedSelections = getStoredSubjectSelections();
             subjectSelectionFields.labRoomNumber.value = data.labRoomNumber || '';
             subjectSelectionFields.timesTaught.value = data.timesTaught || '';
             subjectSelectionFields.previousResult.value = data.previousResult || '';
+            subjectSelectionFields.person.value = data.person || '';
             loadSubjectSelectionSubjects(data.subjectName || '');
         }
 
@@ -8334,7 +8346,7 @@ const savedSelections = getStoredSubjectSelections();
             if (!selections.length) {
                 const emptyRow = document.createElement('tr');
                 const emptyCell = document.createElement('td');
-                emptyCell.colSpan = 12;
+                emptyCell.colSpan = 13;
                 emptyCell.className = 'text-center text-muted';
                 emptyCell.textContent = 'No subject selection saved yet.';
                 emptyRow.appendChild(emptyCell);
@@ -8373,6 +8385,9 @@ const savedSelections = getStoredSubjectSelections();
                 resultActionCell.appendChild(resultText);
                 resultActionCell.appendChild(deleteButton);
                 row.appendChild(resultActionCell);
+                const personCell = document.createElement('td');
+                personCell.textContent = payload.person || '-';
+                row.appendChild(personCell);
                 subjectSelectionPreviewBody.appendChild(row);
             });
         }
