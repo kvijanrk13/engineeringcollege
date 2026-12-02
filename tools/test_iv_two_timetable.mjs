@@ -29,12 +29,16 @@ function buildSubjectAcronym() { return 'ACRONYM'; }
   extractFunction('getShortSubjectLabel') +
   extractFunction('getSubjectShortDisplayName') +
   extractFunction('getSubjectDisplayLabel') +
-  '\nglobalThis.isLab = isLaboratorySubject; globalThis.labels = getScheduleLabelsForSubjectName; globalThis.shortLabel = getShortSubjectLabel; globalThis.displayName = getSubjectShortDisplayName; globalThis.displayLabel = getSubjectDisplayLabel;',
+  extractFunction('getFacultySubjectSelectionLabel') +
+  '\nglobalThis.isLab = isLaboratorySubject; globalThis.labels = getScheduleLabelsForSubjectName; globalThis.shortLabel = getShortSubjectLabel; globalThis.displayName = getSubjectShortDisplayName; globalThis.displayLabel = getSubjectDisplayLabel; globalThis.facultySelectionLabel = getFacultySubjectSelectionLabel;',
   subjectLabelContext
 );
 const bigDataSparkSubject = 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE (BIG DATASPARK)';
 assert.equal(subjectLabelContext.displayName('CS606PW', bigDataSparkSubject), bigDataSparkSubject);
 assert.equal(subjectLabelContext.displayLabel('CS606PW', bigDataSparkSubject), `CS606PW - ${bigDataSparkSubject}`);
+assert.equal(subjectLabelContext.facultySelectionLabel('CS606PW', bigDataSparkSubject), `CS606PW - ${bigDataSparkSubject}`);
+assert.equal(subjectLabelContext.facultySelectionLabel('CS501PC', 'DESIGN AND ANALYSIS OF ALGORITHMS'), 'CS501PC - DESIGN AND ANALYSIS OF ALGORITHMS');
+assert.equal(subjectLabelContext.facultySelectionLabel('', 'INTERNSHIP'), 'INTERNSHIP');
 assert.equal(subjectLabelContext.shortLabel(bigDataSparkSubject), 'Big Data-Spark');
 assert.equal(subjectLabelContext.isLab(bigDataSparkSubject), false);
 assert.ok(!subjectLabelContext.labels(bigDataSparkSubject).includes('Flutter Lab'));

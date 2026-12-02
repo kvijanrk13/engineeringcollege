@@ -2923,7 +2923,7 @@ Exam Branch
                 option.value = subject.name || '';
                 option.dataset.code = subject.code || '';
                 option.dataset.branch = subject.branch || selectedBranch;
-                option.textContent = (subject.code || '-') + ' - ' + (subject.name || '-');
+                option.textContent = getFacultySubjectSelectionLabel(subject.code, subject.name);
                 if (option.value === currentSubject) {
                     option.selected = true;
                 }
@@ -2963,6 +2963,11 @@ Exam Branch
         function getSubjectDisplayLabel(subjectCode, subjectName) {
             const code = subjectCode || '-';
             return code + ' - ' + getSubjectShortDisplayName(subjectCode, subjectName);
+        }
+
+        function getFacultySubjectSelectionLabel(subjectCode, subjectName) {
+            const name = subjectName || '-';
+            return subjectCode ? subjectCode + ' - ' + name : name;
         }
 
         function getSubjectShortDisplayName(subjectCode, subjectName) {
@@ -8515,7 +8520,7 @@ const savedSelections = getTimeTableSelections();
                     payload.regulation || 'R22',
                     payload.year || '-',
                     payload.semester || '-',
-                    payload.subjectCode ? getSubjectDisplayLabel(payload.subjectCode, payload.subjectName) : getSubjectShortDisplayName(payload.subjectCode, payload.subjectName),
+                    getFacultySubjectSelectionLabel(payload.subjectCode, payload.subjectName),
                     payload.labRoomNumber || '-',
                     payload.timesTaught || '0'
                 ].forEach(function (value) {
