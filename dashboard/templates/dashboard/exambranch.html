@@ -10468,8 +10468,10 @@ const savedSelections = getTimeTableSelections();
                 const isR25TwoOneReducedLoad = isR25TwoOneITContext(context) || isR25TwoOneAIMLContext(context);
                 const isR25TwoTwoIT = isR25TwoTwoITContext(context);
                 const isR22ThreeTwoAIML = isR22ThreeTwoAIMLContext(context);
+                const isThreeTwoSeminar = (isR22ThreeTwoAIML && isR22ThreeTwoAIMLSeminar(displayName)) ||
+                    (isR22ThreeTwoITContext(context) && normalizeSubjectNameForSchedule(displayName) === 'SEMINAR');
                 const isActivity = /^(SPORTS|LIBRARY|MENTORING|EVS\/IKS|VEGS)$/i.test(displayName) ||
-                    (isR22ThreeTwoAIML && isR22ThreeTwoAIMLSeminar(displayName));
+                    isThreeTwoSeminar;
                 const isLab = isLaboratorySubject(subjectName) || isLaboratorySubject(displayName) ||
                     (isR22ThreeTwoAIML && isR22ThreeTwoAIMLInternship(subjectName));
                 assignmentMap.set(key, {
@@ -11299,6 +11301,151 @@ const savedSelections = getTimeTableSelections();
                     }
                 }
             }
+            function placeThreeTwoTheoryHours(theoryAssignments) {
+                const slotsByDay = new Map(days.map(function (day) {
+                    return [day, shuffleTimetableValues((context.slots || []).filter(function (slot) {
+                        return slot.dataset.day === day && slotFree(day, getSlotPeriodIndex(slot));
+                    }).map(function (slot) {
+                        return {
+                            day: day,
+                            periodIndex: getSlotPeriodIndex(slot)
+                        };
+                    }))];
+                }));
+                const skipCounts = days.map(function (day) {
+                    const alreadyPlaced = theoryAssignments.filter(function (assignment) {
+                        return subjectUsedDays(subjectKeyOf(assignment)).has(day);
+                    }).length;
+                    return theoryAssignments.length - alreadyPlaced - (slotsByDay.get(day) || []).length;
+                });
+                const totalSlots = Array.from(slotsByDay.values()).reduce(function (total, slots) {
+                    return total + slots.length;
+                }, 0);
+                const alreadyPlacedHours = theoryAssignments.reduce(function (total, assignment) {
+                    return total + (counts[assignment.subjectName] || 0);
+                }, 0);
+                if (skipCounts.some(function (count) { return count < 0; }) ||
+                    totalSlots + alreadyPlacedHours !== theoryAssignments.length * 5 ||
+                    skipCounts.reduce(function (total, count) { return total + count; }, 0) !== theoryAssignments.length) {
+                    return false;
+                }
+
+                let searchSteps = 0;
+                const maxSearchSteps = 100000;
+                const skippedByDay = new Map();
+
+                function getCombinations(values, count) {
+                    const combinations = [];
+                    function addCombination(startIndex, current) {
+                        if (current.length === count) {
+                            combinations.push(current.slice());
+                            return;
+                        }
+                        for (let index = startIndex; index < values.length; index += 1) {
+                            current.push(values[index]);
+                            addCombination(index + 1, current);
+                            current.pop();
+                        }
+                    }
+                    addCombination(0, []);
+                    return shuffleTimetableValues(combinations);
+                }
+
+                function assignTheoryForDay(dayIndex) {
+                    if (dayIndex === days.length) {
+                        return true;
+                    }
+                    const day = days[dayIndex];
+                    const daySlots = slotsByDay.get(day) || [];
+                    const skipped = skippedByDay.get(day) || new Set();
+                    const dayAssignments = shuffleTimetableValues(theoryAssignments.filter(function (assignment) {
+                        const key = subjectKeyOf(assignment);
+                        return !skipped.has(key) && !subjectUsedDays(key).has(day);
+                    }));
+                    if (dayAssignments.length !== daySlots.length) {
+                        return false;
+                    }
+
+                    function matchDaySlots(slots, availableAssignments) {
+                        searchSteps += 1;
+                        if (searchSteps > maxSearchSteps) {
+                            return false;
+                        }
+                        if (!slots.length) {
+                            return assignTheoryForDay(dayIndex + 1);
+                        }
+
+                        let selectedIndex = 0;
+                        let selectedCandidates = null;
+                        for (let index = 0; index < slots.length; index += 1) {
+                            const slot = slots[index];
+                            const candidates = availableAssignments.filter(function (assignment) {
+                                return !facultyClashes(slot.day, slot.periodIndex, 1, assignment.facultyKey);
+                            });
+                            if (!selectedCandidates || candidates.length < selectedCandidates.length) {
+                                selectedIndex = index;
+                                selectedCandidates = candidates;
+                            }
+                            if (candidates.length === 0) {
+                                break;
+                            }
+                        }
+                        if (!selectedCandidates.length) {
+                            return false;
+                        }
+
+                        const selectedSlot = slots[selectedIndex];
+                        const remainingSlots = slots.filter(function (_, index) { return index !== selectedIndex; });
+                        for (const assignment of shuffleTimetableValues(selectedCandidates)) {
+                            const key = subjectKeyOf(assignment);
+                            placeSingle(assignment, selectedSlot.day, selectedSlot.periodIndex);
+                            const remainingAssignments = availableAssignments.filter(function (candidate) {
+                                return candidate !== assignment;
+                            });
+                            if (matchDaySlots(remainingSlots, remainingAssignments)) {
+                                return true;
+                            }
+                            subjectUsedPeriods(key).delete(selectedSlot.periodIndex);
+                            subjectUsedDays(key).delete(selectedSlot.day);
+                            if (occupancyMap && assignment.facultyKey) {
+                                getFacultyDayOccupancy(occupancyMap, assignment.facultyKey, selectedSlot.day)
+                                    .delete(selectedSlot.periodIndex);
+                            }
+                            counts[assignment.subjectName] -= 1;
+                            totalHours -= 1;
+                            const slot = getClassSlot(selectedSlot.day, periodOrder[selectedSlot.periodIndex], context.slots);
+                            if (slot) {
+                                slot.value = '';
+                            }
+                        }
+                        return false;
+                    }
+
+                    return matchDaySlots(daySlots, dayAssignments);
+                }
+
+                function assignSkippedDays(dayIndex, remainingAssignments) {
+                    if (dayIndex === days.length) {
+                        return remainingAssignments.length === 0 && assignTheoryForDay(0);
+                    }
+                    const day = days[dayIndex];
+                    const eligibleToSkip = remainingAssignments.filter(function (assignment) {
+                        return !subjectUsedDays(subjectKeyOf(assignment)).has(day);
+                    });
+                    for (const skippedAssignments of getCombinations(eligibleToSkip, skipCounts[dayIndex])) {
+                        skippedByDay.set(day, new Set(skippedAssignments.map(subjectKeyOf)));
+                        const nextAssignments = remainingAssignments.filter(function (assignment) {
+                            return !skippedByDay.get(day).has(subjectKeyOf(assignment));
+                        });
+                        if (assignSkippedDays(dayIndex + 1, nextAssignments)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+
+                return assignSkippedDays(0, theoryAssignments.slice());
+            }
 
             const labs = shuffleTimetableValues((assignments || []).filter(function (a) { return a.isLab; }));
             const sports = shuffleTimetableValues((assignments || []).filter(function (a) { return isSports(a); }));
@@ -11308,6 +11455,12 @@ const savedSelections = getTimeTableSelections();
             const theory = shuffleTimetableValues((assignments || []).filter(function (a) {
                 return !a.isLab && !isSports(a) && !a.isActivity;
             }));
+            const isThreeTwoITOrAIML = isR22ThreeTwoITContext(context) || isR22ThreeTwoAIMLContext(context);
+            const hasRequiredThreeTwoLoad = isThreeTwoITOrAIML &&
+                theory.length === 5 && theory.every(function (assignment) { return targetOf(assignment) === 5; }) &&
+                labs.length === 4 && labs.every(function (assignment) { return targetOf(assignment) === 2; }) &&
+                sports.length + otherActivities.length === 3 &&
+                sports.concat(otherActivities).every(function (assignment) { return targetOf(assignment) === 1; });
 
             if (requiresMorningTheoryCoverage(context)) {
                 theory.forEach(function (assignment, assignmentIndex) {
@@ -11332,20 +11485,56 @@ const savedSelections = getTimeTableSelections();
             labs.forEach(function (assignment, idx) {
                 placeMergedBlock(assignment, idx, 2);
             });
-            sports.forEach(function (assignment, idx) {
-                const target = targetOf(assignment);
-                if (target >= 2) {
-                    placeMergedBlock(assignment, idx, 2);
-                } else {
-                    placeSingleHours(assignment, 1, idx);
-                }
-            });
-            otherActivities.forEach(function (assignment, idx) {
-                placeSingleHours(assignment, targetOf(assignment), idx);
-            });
-            theory.forEach(function (assignment, idx) {
-                placeSingleHours(assignment, targetOf(assignment), idx);
-            });
+            if (!hasRequiredThreeTwoLoad) {
+                sports.forEach(function (assignment, idx) {
+                    const target = targetOf(assignment);
+                    if (target >= 2) {
+                        placeMergedBlock(assignment, idx, 2);
+                    } else {
+                        placeSingleHours(assignment, 1, idx);
+                    }
+                });
+            }
+            if (hasRequiredThreeTwoLoad) {
+                const activities = shuffleTimetableValues(sports.concat(otherActivities));
+                const availableActivityDays = shuffleTimetableValues(days.filter(function (day) {
+                    return !labDaysUsed.has(day);
+                }));
+                availableActivityDays.forEach(function (day) {
+                    for (let index = 0; index < activities.length; index += 1) {
+                        const assignment = activities[index];
+                        if (subjectUsedDays(subjectKeyOf(assignment)).has(day)) {
+                            continue;
+                        }
+                        const periodIndexes = shuffleTimetableValues(periodOrder.map(function (_, periodIndex) {
+                            return periodIndex;
+                        }));
+                        const periodIndex = periodIndexes.find(function (candidatePeriod) {
+                            return slotFree(day, candidatePeriod) &&
+                                !facultyClashes(day, candidatePeriod, 1, assignment.facultyKey);
+                        });
+                        if (periodIndex === undefined) {
+                            continue;
+                        }
+                        placeSingle(assignment, day, periodIndex);
+                        activities.splice(index, 1);
+                        break;
+                    }
+                });
+                activities.forEach(function (assignment, idx) {
+                    placeSingleHours(assignment, targetOf(assignment), idx);
+                });
+            } else {
+                otherActivities.forEach(function (assignment, idx) {
+                    placeSingleHours(assignment, targetOf(assignment), idx);
+                });
+            }
+            const placedTheoryWithConstraints = hasRequiredThreeTwoLoad && placeThreeTwoTheoryHours(theory);
+            if (!placedTheoryWithConstraints) {
+                theory.forEach(function (assignment, idx) {
+                    placeSingleHours(assignment, targetOf(assignment), idx);
+                });
+            }
 
             return { counts: counts, labMergedCount: labMergedCount, totalHours: totalHours };
         }
@@ -12444,9 +12633,6 @@ loadSyllabusSubjects(payload.subjectCode).then(function (data) {
                       resetClassTimeTableMerges(context.slots);
                       (context.slots || []).forEach(function (slot) { slot.value = ''; });
                   });
-
-                  // Apply fixed plans FIRST so occupancy maps include their placements
-                  enforceR22ThreeTwoAIMLPlans(classContexts, selections);
 
                   const facultyOccupancyMap = createFacultyOccupancyMap();
                   const labRoomOccupancyMap = createLabRoomOccupancyMap();
