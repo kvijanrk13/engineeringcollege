@@ -943,6 +943,11 @@ Exam Branch
         color: #4b5563;
     }
 
+    .lab-slot-person {
+        font-size: 0.74rem;
+        color: #4b5563;
+    }
+
     .time-table-reference {
         min-width: 760px;
     }
@@ -2126,6 +2131,14 @@ Exam Branch
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <span id="syllabusSubjectCount" class="subject-count-pill">0</span>
+                            <div class="exam-mini-block">
+                                <label for="timeTablePersonFilter" class="form-label">PERSON TIMETABLE</label>
+                                <select id="timeTablePersonFilter" class="form-select">
+                                    <option value="">All Persons</option>
+                                    <option value="1">Person 1</option>
+                                    <option value="2">Person 2</option>
+                                </select>
+                            </div>
                             <a href="{{ syllabus_url }}" class="btn exam-btn exam-btn-primary">
                                 <i class="fas fa-book me-2"></i>Open Syllabus
                             </a>
@@ -2486,11 +2499,12 @@ Exam Branch
                                     <th>Subject</th>
                                     <th>Lab Room</th>
                                     <th>Faculty</th>
+                                    <th>PERSON</th>
                                 </tr>
                             </thead>
                             <tbody id="labTimeTableLegendBody">
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted">Generate or load a timetable to view lab sessions.</td>
+                                    <td colspan="5" class="text-center text-muted">Generate or load a timetable to view lab sessions.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -2525,8 +2539,20 @@ Exam Branch
         let activeEvaluationSheet = '1';
         const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22'];
         const timeTableStorageKey = 'examBranchTimeTableDataR22DataMiningLabV23';
+        const timeTablePersonStorageKey = 'examBranchActiveTimeTablePerson';
         const subjectSelectionStorageKey = 'examBranchFacultySubjectSelection';
         const labTimeTablePurgeFlag = 'examBranchLabTimeTablePurgeV1';
+        let activeTimeTablePerson = '';
+
+        function getTimeTableStorageKey(person) {
+            return person === '1' || person === '2'
+                ? timeTableStorageKey + '.person.' + person
+                : timeTableStorageKey;
+        }
+
+        function getActiveTimeTableStorageKey() {
+            return getTimeTableStorageKey(activeTimeTablePerson);
+        }
 
         // Keep the one-time initial cleanup limited to legacy keys. Current saved
         // timetables are migrated and repaired below instead of discarded.
@@ -2538,7 +2564,7 @@ Exam Branch
         }
 
         function getAllSavedClassContexts() {
-            const saved = localStorage.getItem(timeTableStorageKey);
+            const saved = localStorage.getItem(getActiveTimeTableStorageKey());
             if (!saved) return [];
             try {
                 const payload = JSON.parse(saved);
@@ -2704,6 +2730,14 @@ Exam Branch
         const timeTableSlots = Array.from(document.querySelectorAll('.timetable-slot'));
         const emptyTimeTableCards = Array.from(document.querySelectorAll('[data-empty-timetable-card]'));
         const timeTableMetaFields = Array.from(document.querySelectorAll('.timetable-meta-input'));
+        const timeTablePersonFilter = document.getElementById('timeTablePersonFilter');
+        const savedTimeTablePerson = localStorage.getItem(timeTablePersonStorageKey);
+        activeTimeTablePerson = savedTimeTablePerson === '1' || savedTimeTablePerson === '2'
+            ? savedTimeTablePerson
+            : '';
+        if (timeTablePersonFilter) {
+            timeTablePersonFilter.value = activeTimeTablePerson;
+        }
         const primaryFixedTimeTableSpec = {
             regulation: 'R22',
             year: '3',
@@ -2796,6 +2830,7 @@ Exam Branch
             if (!card) {
                 return null;
             }
+            card.dataset.person = '';
             card.querySelectorAll('[id]').forEach(function (element) {
                 if (index === 0) {
                     return;
@@ -3454,7 +3489,7 @@ Exam Branch
 
         function getContextLabRoomEntries(contexts, selections) {
             const entries = [];
-            const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
 
             (contexts || getClassTimeTableContexts(normalizedSelections)).forEach(function (context) {
                 const assignments = buildClassAssignments(getSelectionsForClassContext(normalizedSelections, context), context);
@@ -3566,7 +3601,7 @@ Exam Branch
 
         function getContextFacultyEntries(classContexts, selections) {
             const entries = [];
-            const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
             (classContexts || getClassTimeTableContexts()).forEach(function (context) {
                 const contextSelections = getSelectionsForClassContext(normalizedSelections, context);
                 const assignments = buildClassAssignments(contextSelections, context);
@@ -3723,7 +3758,7 @@ Exam Branch
         }
 
         function repairAllTimetableResourceConflicts(classContexts, selections) {
-            const contexts = classContexts || getClassTimeTableContexts(selections || getStoredSubjectSelections());
+            const contexts = classContexts || getClassTimeTableContexts(selections || getTimeTableSelections());
             const summary = { faculty: 0, labRoom: 0 };
             for (let pass = 0; pass < 3; pass += 1) {
                 const facultyRepairs = repairAllFacultyConflicts(contexts, selections);
@@ -3738,7 +3773,7 @@ Exam Branch
         }
 
         function annotateClassLabRoomNumbers(classContexts, selections) {
-            const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
             let annotatedCount = 0;
 
             (classContexts || getClassTimeTableContexts(normalizedSelections)).forEach(function (context) {
@@ -3877,7 +3912,7 @@ function repairAllClassTimeTableSameHourRepeats(classContexts) {
           }
 
          function applyTimeTableRequirementRepairs(classContexts, selections) {
-             const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+             const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
              const contexts = classContexts || getClassTimeTableContexts(normalizedSelections);
              const facultyOccupancyMap = createFacultyOccupancyMap();
              const labRoomOccupancyMap = createLabRoomOccupancyMap();
@@ -4080,7 +4115,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
          }
 
           function fillAllClassBlankSlots(classContexts, selections, facultyOccupancyMap, labRoomOccupancyMap) {
-              const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+              const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
               return (classContexts || getClassTimeTableContexts(normalizedSelections)).reduce(function (total, context) {
                   const contextSelections = getSelectionsForClassContext(normalizedSelections, context);
                   const trimmedHours = trimR25TwoTwoITHoursToTargets(context, contextSelections) +
@@ -4706,13 +4741,13 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
         }
 
         function refreshIndividualTimeTablesFromCurrentSelections() {
-            const selections = getStoredSubjectSelections();
+            const selections = getTimeTableSelections();
             const contexts = getClassTimeTableContexts(selections);
             return renderIndividualFacultyTimeTables(selections, contexts);
         }
 
         function syncIndividualTimeTablesWithMainTables(selections, classContexts) {
-            const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
             const visibleContexts = classContexts || getClassTimeTableContexts(normalizedSelections);
             const savedContexts = getAllSavedClassContexts();
             const allContexts = [...visibleContexts];
@@ -4733,7 +4768,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
             if (!card) {
                 return false;
             }
-            const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
             const contexts = classContexts || getClassTimeTableContexts(normalizedSelections);
             const facultyName = (getIndividualTimeTableMetaFields(card).find(function (field) {
                 return field.getAttribute('aria-label') === 'Faculty Name';
@@ -4742,8 +4777,13 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                 return field.getAttribute('aria-label') === 'Employee Code';
             })?.value || '').trim();
             const schedule = buildIndividualFacultySchedules(normalizedSelections).find(function (item) {
-                return (employeeCode && normalizeClassValue(item.employeeCode) === normalizeClassValue(employeeCode)) ||
-                    (facultyName && normalizeFacultyNameForSort(item.facultyName) === normalizeFacultyNameForSort(facultyName));
+                const facultyKey = normalizeFacultyNameForSort(item.facultyName);
+                const employeeKey = normalizeFacultyNameForSort(item.employeeCode);
+                const cardNameKey = normalizeFacultyNameForSort(facultyName);
+                const matchesFaculty = (employeeCode && normalizeClassValue(item.employeeCode) === normalizeClassValue(employeeCode)) ||
+                    (cardNameKey && ((facultyKey && cardNameKey.includes(facultyKey)) ||
+                        (employeeKey && cardNameKey.includes(employeeKey))));
+                return matchesFaculty && String(item.person || '') === String(card.dataset.person || '');
             });
             if (!schedule) {
                 return false;
@@ -4834,7 +4874,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
             }
             const legendBody = document.getElementById('labTimeTableLegendBody');
             if (legendBody) {
-                legendBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Generate or load a timetable to view lab sessions.</td></tr>';
+                legendBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Generate or load a timetable to view lab sessions.</td></tr>';
             }
             setStatus(labTimeTableStatus, 'Lab timetable not saved yet', 'muted');
         }
@@ -4860,10 +4900,14 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                         const facultyText = entry.faculty
                             ? '<span class="lab-slot-faculty">' + escapeHtml(entry.faculty) + '</span>'
                             : '';
+                        const personText = entry.person
+                            ? '<span class="lab-slot-person">Person ' + escapeHtml(entry.person) + '</span>'
+                            : '';
                         return '<div class="lab-slot-entry">' +
                             '<span class="lab-slot-subject">' + escapeHtml(entry.subject) + '</span>' +
                             classText +
                             facultyText +
+                            personText +
                             '</div>';
                     }).join('');
                     return '<td class="lab-slot-cell lab-occupied">' + content + '</td>';
@@ -4887,7 +4931,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
             const legendBody = document.getElementById('labTimeTableLegendBody');
             const labEntries = [];
             const legendEntryKeys = new Set();
-            const normalizedSelections = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
             const contexts = classContexts || getClassTimeTableContexts(normalizedSelections);
 
             // Group all lab sessions from the main and individual time tables by lab room number.
@@ -4919,6 +4963,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                     const roomKey = getLabRoomKey(labRoom) || 'UNASSIGNED';
                     const subjectDisplay = getShortSubjectLabel(comparableValue) || comparableValue || rawValue;
                     const faculty = (assignment || {}).facultyKey || '';
+                    const person = String((assignment && assignment.selection && assignment.selection.person) || '');
 
                     if (!rooms.has(roomKey)) {
                         rooms.set(roomKey, { room: labRoom, cells: new Map() });
@@ -4939,18 +4984,20 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                         const cellEntries = roomData.cells.get(cellKey);
                         const duplicate = cellEntries.some(function (existing) {
                             return existing.class === (context.label || '') &&
-                                normalizeSubjectNameForSchedule(existing.subject) === normalizeSubjectNameForSchedule(subjectDisplay);
+                                normalizeSubjectNameForSchedule(existing.subject) === normalizeSubjectNameForSchedule(subjectDisplay) &&
+                                String(existing.person || '') === person;
                         });
                         if (!duplicate) {
                             cellEntries.push({
                                 subject: subjectDisplay,
                                 class: context.label || '',
-                                faculty: faculty
+                                faculty: faculty,
+                                person: person
                             });
                         }
                     }
 
-                    const legendEntryKey = [context.label || '', subjectDisplay, roomKey, faculty].join('|');
+                    const legendEntryKey = [context.label || '', subjectDisplay, roomKey, faculty, person].join('|');
                     if (!legendEntryKeys.has(legendEntryKey)) {
                         legendEntryKeys.add(legendEntryKey);
                         labEntries.push({
@@ -4959,7 +5006,8 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                             subject: subjectDisplay,
                             labRoom: labRoom,
                             class: context.label || '',
-                            faculty: faculty
+                            faculty: faculty,
+                            person: person
                         });
                     }
                 });
@@ -4984,16 +5032,18 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                             '<td>' + escapeHtml(entry.subject) + '</td>' +
                             '<td>' + escapeHtml(entry.labRoom) + '</td>' +
                             '<td>' + escapeHtml(entry.faculty) + '</td>' +
+                            '<td>' + (entry.person ? 'Person ' + escapeHtml(entry.person) : '-') + '</td>' +
                             '</tr>';
                     }).join('');
                 } else {
-                    legendBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No lab sessions found.</td></tr>';
+                    legendBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No lab sessions found.</td></tr>';
                 }
             }
 
             if (labEntries.length) {
                 const sessionLabel = labEntries.length === 1 ? 'lab session' : 'lab sessions';
-                setStatus(labTimeTableStatus, 'Showing ' + labEntries.length + ' ' + sessionLabel + ' from the saved timetable', 'success');
+                const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
+                setStatus(labTimeTableStatus, 'Showing ' + labEntries.length + ' ' + sessionLabel + personLabel + ' from the saved timetable', 'success');
             } else {
                 setStatus(labTimeTableStatus, 'No lab sessions in the current timetable', 'warning');
             }
@@ -5007,7 +5057,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
             const semester = normalizeClassValue(timeTableSemesterField ? timeTableSemesterField.value : '1');
             const regulation = normalizeClassValue(subjectSelectionFields.regulation ? subjectSelectionFields.regulation.value : 'R22');
 
-            return normalizeSubjectSelections(selections || getStoredSubjectSelections()).filter(function (selection) {
+            return getTimeTableSelections(selections === undefined ? getStoredSubjectSelections() : selections).filter(function (selection) {
                 return normalizeClassValue(selection.branch) === branch &&
                     normalizeClassValue(selection.regulation || 'R22') === regulation &&
                     normalizeClassValue(selection.year) === year &&
@@ -7272,7 +7322,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
         }
 
         function getTimeTablePayload() {
-            const savedSelections = getStoredSubjectSelections();
+            const savedSelections = getTimeTableSelections();
             const classContexts = getClassTimeTableContexts(savedSelections);
             normalizeAllTimeTableSlotValues();
             const meta = {};
@@ -7336,6 +7386,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                 individualTables: individualTables,
                 individualMeta: individualTables[0] ? individualTables[0].meta : {},
                 individualSlots: individualTables[0] ? individualTables[0].slots : [],
+                person: activeTimeTablePerson,
                 savedAt: new Date().toISOString()
             };
         }
@@ -7381,7 +7432,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                     restoreClassLabMergesFromValues(cardSlots);
                 });
             }
-const savedSelections = getStoredSubjectSelections();
+const savedSelections = getTimeTableSelections();
              const classContexts = getClassTimeTableContexts(savedSelections);
              const allContexts = getAllSavedClassContexts();
              repairedSameHourRepeats = applyTimeTableRequirementRepairs(classContexts, savedSelections).total;
@@ -7400,6 +7451,7 @@ const savedSelections = getStoredSubjectSelections();
              }
 
             ensureIndividualTimeTableCardCount(individualTables.length).forEach(function (card, cardIndex) {
+                card.dataset.person = activeTimeTablePerson;
                 const tableData = individualTables[cardIndex] || {};
                 const individualMeta = tableData.meta || {};
                 getIndividualTimeTableMetaFields(card).forEach(function (field, index) {
@@ -7436,22 +7488,23 @@ const savedSelections = getStoredSubjectSelections();
 
         function saveTimeTableData() {
             const payload = getTimeTablePayload();
-            localStorage.setItem(timeTableStorageKey, JSON.stringify(payload));
-            setStatus(timeTableStatus, 'Timetable saved at ' + formatSavedTime(payload.savedAt), 'success');
+            localStorage.setItem(getActiveTimeTableStorageKey(), JSON.stringify(payload));
+            const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
+            setStatus(timeTableStatus, 'Timetable' + personLabel + ' saved at ' + formatSavedTime(payload.savedAt), 'success');
         }
 
         function persistManualTimeTableEdit() {
-            const selections = getStoredSubjectSelections();
+            const selections = getTimeTableSelections();
             const classContexts = getClassTimeTableContexts(selections);
             refreshIndividualTimeTablesFromCurrentSelections();
             saveTimeTableData();
         }
 
         function loadTimeTableData() {
-            const legacySaved = legacyTimeTableStorageKeys.slice().reverse().map(function (key) {
+            const legacySaved = activeTimeTablePerson ? null : legacyTimeTableStorageKeys.slice().reverse().map(function (key) {
                 return localStorage.getItem(key);
             }).find(Boolean);
-            let saved = localStorage.getItem(timeTableStorageKey);
+            let saved = localStorage.getItem(getActiveTimeTableStorageKey());
             const migratedLegacyTimetable = !saved && Boolean(legacySaved);
             if (migratedLegacyTimetable) {
                 saved = legacySaved;
@@ -7460,7 +7513,8 @@ const savedSelections = getStoredSubjectSelections();
                 localStorage.removeItem(key);
             });
             if (!saved) {
-                const defaultContexts = getClassTimeTableContexts(getStoredSubjectSelections());
+                clearAllTimeTableSlotValues();
+                const defaultContexts = getClassTimeTableContexts(getTimeTableSelections());
                 enforceActivitiesLastHours(defaultContexts);
                 saveTimeTableData();
                 renderAllTimeTableLoadSummaries();
@@ -7477,10 +7531,10 @@ const savedSelections = getStoredSubjectSelections();
                     (repairedSameHourRepeats || migratedLegacyTimetable ? '; timetable clashes were corrected' : ''),
                     'success'
                 );
-                const activityRepairs = enforceActivitiesLastHours(getClassTimeTableContexts(getStoredSubjectSelections()));
+                const activityRepairs = enforceActivitiesLastHours(getClassTimeTableContexts(getTimeTableSelections()));
                 if (repairedSameHourRepeats || migratedLegacyTimetable || activityRepairs) {
                     const allContexts = getAllSavedClassContexts();
-                    syncIndividualTimeTablesWithMainTables(getStoredSubjectSelections(), allContexts);
+                    syncIndividualTimeTablesWithMainTables(getTimeTableSelections(), allContexts);
                 }
                 if (repairedSameHourRepeats || migratedLegacyTimetable || activityRepairs) {
                     saveTimeTableData();
@@ -7489,6 +7543,35 @@ const savedSelections = getStoredSubjectSelections();
                 console.error('Failed to load timetable data', error);
                 setStatus(timeTableStatus, 'Could not read saved timetable', 'warning');
             }
+        }
+
+        function switchTimeTablePerson(person) {
+            const nextPerson = ['1', '2'].includes(person) ? person : '';
+            if (nextPerson === activeTimeTablePerson) {
+                return;
+            }
+
+            saveTimeTableData();
+            activeTimeTablePerson = nextPerson;
+            if (timeTablePersonFilter) {
+                timeTablePersonFilter.value = activeTimeTablePerson;
+            }
+            if (activeTimeTablePerson) {
+                localStorage.setItem(timeTablePersonStorageKey, activeTimeTablePerson);
+            } else {
+                localStorage.removeItem(timeTablePersonStorageKey);
+            }
+
+            const selections = getTimeTableSelections();
+            if (!localStorage.getItem(getActiveTimeTableStorageKey()) && selections.length) {
+                timeTableBranchField.value = selections[0].branch || timeTableBranchField.value;
+                timeTableYearField.value = selections[0].year || timeTableYearField.value;
+                timeTableSemesterField.value = selections[0].semester || timeTableSemesterField.value;
+            }
+            loadTimeTableData();
+            renderCourseReference(selections);
+            updateLabTimeTable(selections, getClassTimeTableContexts(selections));
+            renderAllTimeTableLoadSummaries();
         }
 
         function escapeExcelCell(value) {
@@ -7584,7 +7667,10 @@ const savedSelections = getStoredSubjectSelections();
         }
 
         function downloadMainTimeTableExcel(button) {
-            const tableTitle = button.getAttribute('data-table-title') || 'Time Table';
+            const baseTableTitle = button.getAttribute('data-table-title') || 'Time Table';
+            const tableTitle = activeTimeTablePerson
+                ? baseTableTitle + ' - Person ' + activeTimeTablePerson
+                : baseTableTitle;
             const tableSelector = button.getAttribute('data-table-selector');
             const table = tableSelector
                 ? document.querySelector(tableSelector)
@@ -7778,11 +7864,17 @@ const savedSelections = getStoredSubjectSelections();
                 summaryRows.push(['No timetable hours filled yet.', '', '']);
             }
 
-            const title = 'Individual Time Table - ' + (facultyName || 'Faculty');
-            const selectionList = getStoredSubjectSelections();
+            const personLabel = card && card.dataset.person ? ' - Person ' + card.dataset.person : '';
+            const title = 'Individual Time Table - ' + (facultyName || 'Faculty') + personLabel;
+            const selectionList = getTimeTableSelections();
             const cardSchedule = buildIndividualFacultySchedules(selectionList).find(function (schedule) {
                 const name = (getIndividualTimeTableMetaFields(card).find(function (field) { return field.getAttribute('aria-label') === 'Faculty Name'; })?.value || '').trim();
-                return normalizeFacultyNameForSort(schedule.facultyName) === normalizeFacultyNameForSort(name);
+                const nameKey = normalizeFacultyNameForSort(name);
+                const facultyKey = normalizeFacultyNameForSort(schedule.facultyName);
+                const employeeKey = normalizeFacultyNameForSort(schedule.employeeCode);
+                return String(schedule.person || '') === String(card.dataset.person || '') &&
+                    ((facultyKey && nameKey.includes(facultyKey)) ||
+                        (employeeKey && nameKey.includes(employeeKey)));
             });
             const cardContext = cardSchedule && cardSchedule.selections.length
                 ? getClassTimeTableContexts(selectionList).find(function (context) { return getSelectionContextKey(cardSchedule.selections[0]) === context.selectionKey; })
@@ -8151,7 +8243,7 @@ const savedSelections = getStoredSubjectSelections();
             if (hasTimeTableContent() && !confirm('Clear the saved timetable and all period entries?')) {
                 return;
             }
-            localStorage.removeItem(timeTableStorageKey);
+            localStorage.removeItem(getActiveTimeTableStorageKey());
             clearAllTimeTableSlotValues();
             renderAllTimeTableLoadSummaries();
             resetLabTimeTable();
@@ -8253,6 +8345,18 @@ const savedSelections = getStoredSubjectSelections();
                 console.error('Failed to load saved faculty subject selections', error);
                 return [];
             }
+        }
+
+        function getTimeTableSelections(selections) {
+            const allSelections = normalizeSubjectSelections(
+                selections === undefined ? getStoredSubjectSelections() : selections
+            );
+            if (!activeTimeTablePerson) {
+                return allSelections;
+            }
+            return allSelections.filter(function (selection) {
+                return String(selection.person || '') === activeTimeTablePerson;
+            });
         }
 
         function storeSubjectSelections(selections) {
@@ -8468,12 +8572,13 @@ const savedSelections = getStoredSubjectSelections();
             setSubjectSelectionFields({
                 branch: payload.branch,
                 year: payload.year,
-                semester: payload.semester
+                semester: payload.semester,
+                person: payload.person
             });
         }
 
         function regenerateTimeTableFromStoredSelections() {
-            const selections = getStoredSubjectSelections();
+            const selections = getTimeTableSelections();
             const classContexts = getClassTimeTableContexts(selections);
             const facultyOccupancyMap = createFacultyOccupancyMap();
             const labRoomOccupancyMap = createLabRoomOccupancyMap();
@@ -8496,8 +8601,13 @@ const savedSelections = getStoredSubjectSelections();
             }
 
             const removed = selections.splice(index, 1)[0];
+            const removedPerson = String((removed && removed.person) || '');
             storeSubjectSelections(selections);
             renderSubjectSelectionPreview(selections);
+            localStorage.removeItem(getTimeTableStorageKey(removedPerson));
+            if (removedPerson) {
+                localStorage.removeItem(getTimeTableStorageKey(''));
+            }
             setStatus(
                 subjectSelectionStatus,
                 'Deleted ' + ((removed && removed.facultyName) || 'faculty') + ' from available faculties',
@@ -8505,7 +8615,9 @@ const savedSelections = getStoredSubjectSelections();
             );
 
             if (!selections.length) {
-                localStorage.removeItem(timeTableStorageKey);
+                ['', '1', '2'].forEach(function (person) {
+                    localStorage.removeItem(getTimeTableStorageKey(person));
+                });
                 clearAllTimeTableSlotValues();
                 renderAllTimeTableLoadSummaries();
                 setStatus(
@@ -8516,12 +8628,16 @@ const savedSelections = getStoredSubjectSelections();
                 return;
             }
 
-            regenerateTimeTableFromStoredSelections();
-            setStatus(
-                timeTableStatus,
-                'Time Table entries for the deleted faculty were also removed',
-                'success'
-            );
+            if (!activeTimeTablePerson || removedPerson === activeTimeTablePerson) {
+                clearAllTimeTableSlotValues();
+                generateTimeTableFromSubjectSelection();
+            } else {
+                setStatus(
+                    timeTableStatus,
+                    'Cleared the saved timetable for ' + (removedPerson ? 'Person ' + removedPerson : 'All Persons'),
+                    'success'
+                );
+            }
         }
 
         function loadSubjectSelection() {
@@ -8553,7 +8669,9 @@ const savedSelections = getStoredSubjectSelections();
             localStorage.removeItem(subjectSelectionStorageKey);
             setSubjectSelectionFields({});
             renderSubjectSelectionPreview(null);
-            localStorage.removeItem(timeTableStorageKey);
+            ['', '1', '2'].forEach(function (person) {
+                localStorage.removeItem(getTimeTableStorageKey(person));
+            });
             clearAllTimeTableSlotValues();
             renderAllTimeTableLoadSummaries();
             resetLabTimeTable();
@@ -8860,7 +8978,7 @@ const savedSelections = getStoredSubjectSelections();
                 return 0;
             }
 
-            const selections = getSelectionsForClassContext(getStoredSubjectSelections(), context);
+            const selections = getSelectionsForClassContext(getTimeTableSelections(), context);
             const assignments = buildClassAssignments(selections, context);
             const osLabAssignment = findClassAssignmentByLabel(assignments, 'OS Lab') || {
                 displayName: 'OS Lab',
@@ -8930,7 +9048,7 @@ const savedSelections = getStoredSubjectSelections();
                 return 0;
             }
 
-            const selections = getSelectionsForClassContext(getStoredSubjectSelections(), context);
+            const selections = getSelectionsForClassContext(getTimeTableSelections(), context);
             const assignments = buildClassAssignments(selections, context);
             const projectAssignment = findClassAssignmentByLabel(assignments, 'Project Stage-1 Lab') || {
                 displayName: 'Project Stage-1 Lab',
@@ -9305,12 +9423,15 @@ const savedSelections = getStoredSubjectSelections();
                 const subjectName = (selection.subjectName || '').trim();
                 const subjectLabels = getScheduleLabelsForSelection(selection);
                 const normalizedFacultyKey = normalizeSubjectNameForSchedule(facultyName).replace(/[^A-Z0-9]/g, '');
-                const key = employeeCodeKey || normalizedFacultyKey || 'faculty-' + facultyMap.size;
+                const person = String(selection.person || '');
+                const facultyKey = employeeCodeKey || normalizedFacultyKey || 'faculty-' + facultyMap.size;
+                const key = facultyKey + '|person:' + person;
 
                 if (!facultyMap.has(key)) {
                     facultyMap.set(key, {
                         facultyName: facultyName,
                         employeeCode: employeeCode,
+                        person: person,
                         subjects: [],
                         subjectLabels: [],
                         selections: []
@@ -9686,7 +9807,7 @@ const savedSelections = getStoredSubjectSelections();
         }
 
         function getAllClassContextsFromSelections(selections) {
-            const normalized = normalizeSubjectSelections(selections || getStoredSubjectSelections());
+            const normalized = normalizeSubjectSelections(selections || getTimeTableSelections());
             const contextMap = new Map();
             normalized.forEach(function (selection) {
                 const contextKey = getSelectionContextKey(selection);
@@ -9877,7 +9998,7 @@ const savedSelections = getStoredSubjectSelections();
                     }
                 }
             });
-            const selections = getStoredSubjectSelections();
+            const selections = getTimeTableSelections();
             const normalizedSelections = normalizeSubjectSelections(selections);
             const classContexts = getClassTimeTableContexts(normalizedSelections);
             (classContexts || []).forEach(function (context) {
@@ -10082,7 +10203,7 @@ const savedSelections = getStoredSubjectSelections();
                 if (!sectionPlan) {
                     return;
                 }
-                const classSelections = getSelectionsForClassContext(selections || getStoredSubjectSelections(), context);
+                const classSelections = getSelectionsForClassContext(selections || getTimeTableSelections(), context);
                 const assignments = {};
                 courseSpecs.forEach(function (spec) {
                     const selection = classSelections.find(function (candidate) {
@@ -11854,6 +11975,8 @@ const savedSelections = getStoredSubjectSelections();
                 });
                 const filledHours = populateIndividualCardFromClassSchedule(card, schedule, classContexts);
                 const title = card.querySelector('.card-title');
+                const personLabel = schedule.person ? ' - Person ' + schedule.person : '';
+                card.dataset.person = schedule.person || '';
 
                 if (facultyField) {
                     facultyField.value = [schedule.facultyName, schedule.employeeCode].filter(Boolean).join(' - ');
@@ -11862,7 +11985,7 @@ const savedSelections = getStoredSubjectSelections();
                     hoursField.value = String(filledHours);
                 }
                 if (title) {
-                    title.textContent = 'Individual Time Table - ' + (schedule.facultyName || schedule.employeeCode || 'Faculty');
+                    title.textContent = 'Individual Time Table - ' + (schedule.facultyName || schedule.employeeCode || 'Faculty') + personLabel;
                 }
                 totalFilledHours += filledHours;
             });
@@ -12085,16 +12208,21 @@ const savedSelections = getStoredSubjectSelections();
 
         function generateTimeTableFromSubjectSelection() {
             const currentPayload = getSubjectSelectionPayload();
-            let selections = getStoredSubjectSelections();
+            if (!activeTimeTablePerson && ['1', '2'].includes(currentPayload.person)) {
+                switchTimeTablePerson(currentPayload.person);
+            }
+            let allSelections = getStoredSubjectSelections();
 
-            if (!selections.length && currentPayload.facultyName && currentPayload.employeeCode && currentPayload.subjectName) {
-                selections = [currentPayload];
-                storeSubjectSelections(selections);
-                renderSubjectSelectionPreview(selections);
+            if (!allSelections.length && currentPayload.facultyName && currentPayload.employeeCode && currentPayload.subjectName) {
+                allSelections = [currentPayload];
+                storeSubjectSelections(allSelections);
+                renderSubjectSelectionPreview(allSelections);
             }
 
+            const selections = getTimeTableSelections(allSelections);
             if (!selections.length) {
-                setStatus(subjectSelectionStatus, 'Add at least one faculty before generating timetable', 'warning');
+                const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
+                setStatus(subjectSelectionStatus, 'Add at least one faculty selection' + personLabel + ' before generating timetable', 'warning');
                 return;
             }
 
@@ -12110,8 +12238,8 @@ const savedSelections = getStoredSubjectSelections();
                 return;
             }
 
-            storeSubjectSelections(selections);
-            renderSubjectSelectionPreview(selections);
+            storeSubjectSelections(allSelections);
+            renderSubjectSelectionPreview(allSelections);
             resetClassTimeTableMerges();
 
             if (subjectSelectionFields.regulation) {
@@ -12229,7 +12357,8 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
                      '; short subject names are used in the main timetable',
                      incompleteContexts.length ? 'warning' : 'success'
                  );
-                  setStatus(subjectSelectionStatus, 'Time Table generated from ' + selections.length + ' available faculty selection(s)', 'success');
+                  const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
+                  setStatus(subjectSelectionStatus, 'Time Table generated' + personLabel + ' from ' + selections.length + ' available faculty selection(s)', 'success');
                   setTimeout(function () {
                       switchToTimeTableTab();
                   }, 50);
@@ -12313,6 +12442,11 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
         document.getElementById('timeTableSaveBtn').addEventListener('click', saveTimeTableData);
         document.getElementById('timeTableClearBtn').addEventListener('click', clearTimeTableData);
         document.getElementById('labTimeTableClearBtn').addEventListener('click', clearTimeTableData);
+        if (timeTablePersonFilter) {
+            timeTablePersonFilter.addEventListener('change', function () {
+                switchTimeTablePerson(timeTablePersonFilter.value);
+            });
+        }
         subjectSelectionForm.addEventListener('submit', saveSubjectSelection);
         document.getElementById('subjectSelectionAddFacultyBtn').addEventListener('click', addFacultySubjectSelection);
         document.getElementById('subjectSelectionAddBtn').addEventListener('click', generateTimeTableFromSubjectSelection);
@@ -12361,7 +12495,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
             });
             slot.addEventListener('change', function () {
                 slot.value = normalizeTimeTableDisplayValue(slot.value);
-                const selections = getStoredSubjectSelections();
+                const selections = getTimeTableSelections();
                 const classContexts = getClassTimeTableContexts(selections);
                 repairAllClassTimeTableSameHourRepeats(classContexts);
                 repairAllClassTimeTableContinuousHours(classContexts);
@@ -12380,7 +12514,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
 
         mainTimeTableDownloadButtons.forEach(function (button) {
             button.addEventListener('click', function () {
-                const selections = getStoredSubjectSelections();
+                const selections = getTimeTableSelections();
                 const classContexts = getClassTimeTableContexts(selections);
                 applyTimeTableRequirementRepairs(classContexts, selections);
                 repairAllClassLabRoomConflicts(classContexts, selections);
@@ -12404,7 +12538,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
             });
             slot.addEventListener('change', function () {
                 slot.value = normalizeTimeTableDisplayValue(slot.value);
-                const selections = getStoredSubjectSelections();
+                const selections = getTimeTableSelections();
                 const classContexts = getClassTimeTableContexts(selections);
                 repairAllClassTimeTableSameHourRepeats(classContexts);
                 repairAllClassTimeTableContinuousHours(classContexts);
@@ -12454,7 +12588,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
             individualTimeTableContainer.addEventListener('change', function (event) {
                 if (event.target.classList.contains('individual-timetable-slot') || event.target.classList.contains('individual-timetable-meta-input')) {
                     event.target.value = normalizeTimeTableDisplayValue(event.target.value);
-                    const selections = getStoredSubjectSelections();
+                    const selections = getTimeTableSelections();
                     const classContexts = getClassTimeTableContexts(selections);
                     const card = event.target.closest('[data-individual-timetable-card]');
                     if (event.target.classList.contains('individual-timetable-slot')) {
@@ -12582,7 +12716,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
         initializeTimetableEditState();
         loadSubjectSelection();
         // Persist the default Friday SPORTS and Saturday LIBRARY hours on first visit.
-        if (!localStorage.getItem(timeTableStorageKey)) {
+        if (!localStorage.getItem(getActiveTimeTableStorageKey())) {
             saveTimeTableData();
         }
 
@@ -12598,9 +12732,9 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
         loadSyllabusSubjects();
         renderAllTimeTableLoadSummaries();
         window.setTimeout(function () {
-            const hasSavedTimeTable = Boolean(localStorage.getItem(timeTableStorageKey));
-            const hasSelections = getStoredSubjectSelections().length > 0;
-            const selections = getStoredSubjectSelections();
+            const hasSavedTimeTable = Boolean(localStorage.getItem(getActiveTimeTableStorageKey()));
+            const selections = getTimeTableSelections();
+            const hasSelections = selections.length > 0;
             const classContexts = getClassTimeTableContexts(selections);
              const repairSummary = applyTimeTableRequirementRepairs(classContexts, selections);
              const finalLabRoomRepairs = repairAllClassLabRoomConflicts(classContexts, selections);
@@ -12651,7 +12785,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
         const timeTableTabButton = document.getElementById('timetable-tab');
         if (timeTableTabButton) {
             timeTableTabButton.addEventListener('shown.bs.tab', function () {
-                const selections = getStoredSubjectSelections();
+                const selections = getTimeTableSelections();
                 const classContexts = getClassTimeTableContexts(selections);
                 const fixedAIMLSectionPlan = enforceR22ThreeTwoAIMLPlans(classContexts, selections);
                 if (fixedAIMLSectionPlan) {
@@ -12665,7 +12799,7 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
 
         if (labTimeTableTabButton) {
             labTimeTableTabButton.addEventListener('shown.bs.tab', function () {
-                const selections = getStoredSubjectSelections();
+                const selections = getTimeTableSelections();
                 const classContexts = getClassTimeTableContexts(selections);
                 updateLabTimeTable(selections, classContexts);
             });
