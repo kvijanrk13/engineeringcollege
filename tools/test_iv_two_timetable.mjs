@@ -99,6 +99,39 @@ assert.equal(builderContext.isITInternship(
   internshipSubject
 ), false);
 
+const storageContext = vm.createContext({
+  previousTimeTableStorageKey: 'examBranchTimeTableDataR22DataMiningLabV23',
+  timeTableStorageKey: 'examBranchTimeTableDataR22ThreeTwoITInternshipV24',
+  localStorage: new Map([
+    ['examBranchTimeTableDataR22DataMiningLabV23', 'main timetable'],
+    ['examBranchTimeTableDataR22DataMiningLabV23.person.1', 'person one timetable'],
+    ['examBranchTimeTableDataR22DataMiningLabV23.person.2', 'person two timetable'],
+    ['examBranchTimeTableDataR22ThreeTwoITInternshipV24', 'newer main timetable']
+  ])
+});
+vm.runInContext(`
+const storage = localStorage;
+globalThis.storedValues = storage;
+globalThis.localStorage = {
+  getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+  setItem(key, value) { storage.set(key, String(value)); },
+  removeItem(key) { storage.delete(key); }
+};
+function getTimeTableStorageKey(person) {
+  return person === '1' || person === '2'
+    ? timeTableStorageKey + '.person.' + person
+    : timeTableStorageKey;
+}
+` + extractFunction('migratePreviousTimeTableData') + '\nmigratePreviousTimeTableData();',
+  storageContext
+);
+assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITInternshipV24'), 'newer main timetable');
+assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITInternshipV24.person.1'), 'person one timetable');
+assert.equal(storageContext.storedValues.get('examBranchTimeTableDataR22ThreeTwoITInternshipV24.person.2'), 'person two timetable');
+assert.equal(storageContext.storedValues.has('examBranchTimeTableDataR22DataMiningLabV23'), false);
+assert.equal(storageContext.storedValues.has('examBranchTimeTableDataR22DataMiningLabV23.person.1'), false);
+assert.equal(storageContext.storedValues.has('examBranchTimeTableDataR22DataMiningLabV23.person.2'), false);
+
 const expectedTargets = {
   'Algorithms': 4,
   'Operating Systems': 4,

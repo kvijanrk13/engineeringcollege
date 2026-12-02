@@ -2537,7 +2537,8 @@ Exam Branch
             '4': 'examBranchEvaluationDataFourth'
         };
         let activeEvaluationSheet = '1';
-        const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22', 'examBranchTimeTableDataR22DataMiningLabV23'];
+        const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22'];
+        const previousTimeTableStorageKey = 'examBranchTimeTableDataR22DataMiningLabV23';
         const timeTableStorageKey = 'examBranchTimeTableDataR22ThreeTwoITInternshipV24';
         const timeTablePersonStorageKey = 'examBranchActiveTimeTablePerson';
         const subjectSelectionStorageKey = 'examBranchFacultySubjectSelection';
@@ -2561,6 +2562,23 @@ Exam Branch
                 localStorage.removeItem(key);
             });
             localStorage.setItem(labTimeTablePurgeFlag, '1');
+        }
+        migratePreviousTimeTableData();
+
+        function migratePreviousTimeTableData() {
+            ['', '1', '2'].forEach(function (person) {
+                const previousKey = previousTimeTableStorageKey +
+                    (person === '1' || person === '2' ? '.person.' + person : '');
+                const currentKey = getTimeTableStorageKey(person);
+                const previousData = localStorage.getItem(previousKey);
+                if (previousData === null) {
+                    return;
+                }
+                if (localStorage.getItem(currentKey) === null) {
+                    localStorage.setItem(currentKey, previousData);
+                }
+                localStorage.removeItem(previousKey);
+            });
         }
 
         function getAllSavedClassContexts(person) {
