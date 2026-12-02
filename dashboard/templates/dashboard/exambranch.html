@@ -12794,6 +12794,11 @@ const savedSelections = getTimeTableSelections();
         }
 
         function generateTimeTableFromSubjectSelection() {
+            const generateButton = document.getElementById('subjectSelectionAddBtn');
+            if (generateButton && generateButton.disabled) {
+                return;
+            }
+
             const currentPayload = getSubjectSelectionPayload();
             if (!activeTimeTablePerson && ['1', '2'].includes(currentPayload.person)) {
                 switchTimeTablePerson(currentPayload.person);
@@ -12814,6 +12819,16 @@ const savedSelections = getTimeTableSelections();
             }
 
             const payload = choosePrimarySubjectSelection(selections) || selections[0];
+            const classContexts = getClassTimeTableContexts(selections);
+            const timetableSelections = getSelectionsForClassContexts(selections, classContexts);
+            if (!classContexts.length || !timetableSelections.length) {
+                setStatus(
+                    subjectSelectionStatus,
+                    'No supported timetable class was found for these faculty selections. Check regulation, year, semester, branch, and section.',
+                    'warning'
+                );
+                return;
+            }
 
             const hasExistingTimetable = timeTableSlots.some(function (slot) {
                 return slot.value.trim();
@@ -12824,6 +12839,12 @@ const savedSelections = getTimeTableSelections();
             if (hasExistingTimetable && !confirm('Generate timetable from this subject selection and replace existing timetable entries?')) {
                 return;
             }
+
+            if (generateButton) {
+                generateButton.disabled = true;
+                generateButton.setAttribute('aria-busy', 'true');
+            }
+            setStatus(subjectSelectionStatus, 'Generating timetable...', 'muted');
 
             storeSubjectSelections(allSelections);
             renderSubjectSelectionPreview(allSelections);
@@ -12837,10 +12858,7 @@ const savedSelections = getTimeTableSelections();
             timeTableSemesterField.value = payload.semester || timeTableSemesterField.value;
             renderCourseReference(selections);
 
-            const classContexts = getClassTimeTableContexts(selections);
-            const timetableSelections = getSelectionsForClassContexts(selections, classContexts);
-
-loadSyllabusSubjects(payload.subjectCode).then(function (data) {
+            loadSyllabusSubjects(payload.subjectCode).then(function () {
                   classContexts.forEach(function (context) {
                       resetClassTimeTableMerges(context.slots);
                       (context.slots || []).forEach(function (slot) { slot.value = ''; });
@@ -12943,12 +12961,22 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
                  );
                   const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
                   setStatus(subjectSelectionStatus, 'Time Table generated' + personLabel + ' from ' + selections.length + ' available faculty selection(s)', 'success');
+                 if (generateButton) {
+                     generateButton.disabled = false;
+                     generateButton.removeAttribute('aria-busy');
+                 }
                   setTimeout(function () {
                       switchToTimeTableTab();
                   }, 50);
               }).catch(function (error) {
                   console.error(error);
-                  setStatus(timeTableStatus, 'Error generating timetable: ' + (error.message || error), 'warning');
+                 const errorMessage = 'Error generating timetable: ' + (error.message || error);
+                 setStatus(timeTableStatus, errorMessage, 'warning');
+                 setStatus(subjectSelectionStatus, errorMessage, 'warning');
+                 if (generateButton) {
+                     generateButton.disabled = false;
+                     generateButton.removeAttribute('aria-busy');
+                 }
                   setTimeout(function () {
                       switchToTimeTableTab();
                   }, 50);
