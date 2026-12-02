@@ -2537,8 +2537,8 @@ Exam Branch
             '4': 'examBranchEvaluationDataFourth'
         };
         let activeEvaluationSheet = '1';
-        const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22'];
-        const timeTableStorageKey = 'examBranchTimeTableDataR22DataMiningLabV23';
+        const legacyTimeTableStorageKeys = ['examBranchTimeTableData', 'examBranchTimeTableDataNoSameHourRepeatsV2', 'examBranchTimeTableDataCompleteR22ThreeOneITV3', 'examBranchTimeTableDataCompleteR22ThreeOneITV4', 'examBranchTimeTableDataMainIndividualMatchV5', 'examBranchTimeTableDataR25FullLoadV6', 'examBranchTimeTableDataR25PowerBILoadV7', 'examBranchTimeTableDataAIMLOSLibraryV8', 'examBranchTimeTableDataActivitiesLastHourV9', 'examBranchTimeTableDataActivitiesLastHourV10', 'examBranchTimeTableDataSectionsProjectV11', 'examBranchTimeTableDataNoFourthYearProjectsV12', 'examBranchTimeTableDataAllowedContextsV13', 'examBranchTimeTableDataActivityPlacementV14', 'examBranchTimeTableDataNoLabClashesV15', 'examBranchTimeTableDataRequirementRepairV16', 'examBranchTimeTableDataRequiredLabsV17', 'examBranchTimeTableDataFixedLayoutsV18', 'examBranchTimeTableDataLoadSummaryV19', 'examBranchTimeTableDataPinnedFixedLayoutsV20', 'examBranchTimeTableDataR22DataMiningLabV22', 'examBranchTimeTableDataR22DataMiningLabV23'];
+        const timeTableStorageKey = 'examBranchTimeTableDataR22ThreeTwoITInternshipV24';
         const timeTablePersonStorageKey = 'examBranchActiveTimeTablePerson';
         const subjectSelectionStorageKey = 'examBranchFacultySubjectSelection';
         const labTimeTablePurgeFlag = 'examBranchLabTimeTablePurgeV1';
@@ -10487,6 +10487,18 @@ const savedSelections = getTimeTableSelections();
                 normalizeBranchValue(context.branch) === 'IT';
         }
 
+        function isR22ThreeTwoITInternship(context, subjectCode, subjectName) {
+            if (!isR22ThreeTwoITContext(context)) {
+                return false;
+            }
+            const normalizedCode = normalizeSubjectNameForSchedule(subjectCode);
+            const normalizedName = normalizeSubjectNameForSchedule(subjectName);
+            return normalizedCode === 'CS606PW' ||
+                normalizedName === 'INTERNSHIP' ||
+                normalizedName === 'INT' ||
+                normalizedName.indexOf('INTERNSHIP') !== -1;
+        }
+
         function isR22ThreeTwoAIMLInternship(subjectName) {
             const normalizedName = normalizeSubjectNameForSchedule(subjectName);
             return normalizedName === 'INTERNSHIP' || normalizedName === 'INT' || normalizedName.indexOf('INTERNSHIP') !== -1;
@@ -10523,7 +10535,10 @@ const savedSelections = getTimeTableSelections();
                     (isR22ThreeTwoITContext(context) && normalizeSubjectNameForSchedule(displayName) === 'SEMINAR');
                 const isActivity = /^(SPORTS|LIBRARY|MENTORING|EVS\/IKS|VEGS)$/i.test(displayName) ||
                     isThreeTwoSeminar || isProjectStageTwo || isFourTwoSeminar;
-                const isInternship = normalizeSubjectNameForSchedule(selection.subjectCode || '') === 'CS606PW' ||
+                const isR22ThreeTwoIT = isR22ThreeTwoITContext(context);
+                const isInternship = (isR22ThreeTwoIT &&
+                    isR22ThreeTwoITInternship(context, selection.subjectCode, subjectName)) ||
+                    normalizeSubjectNameForSchedule(selection.subjectCode || '') === 'CS606PW' ||
                     normalizeSubjectNameForSchedule(displayName) === 'INTERNSHIP';
                 const isLab = isInternship || isLaboratorySubject(subjectName) || isLaboratorySubject(displayName) ||
                     (isR22ThreeTwoAIML && isR22ThreeTwoAIMLInternship(subjectName));

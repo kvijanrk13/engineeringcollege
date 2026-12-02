@@ -66,13 +66,16 @@ function isR25TwoOneAIMLContext() { return false; }
 function isR25TwoTwoITContext() { return false; }
 function isR25TwoTwoAIMLContext() { return false; }
 function isR22ThreeTwoAIMLContext() { return false; }
-function isR22ThreeTwoITContext() { return false; }
+function isR22ThreeTwoITContext(context) { return context.regulation === 'R22' && context.year === '3' && context.semester === '2' && context.branch === 'IT'; }
 function isR22FourTwoContext(context) { return context.year === '4' && context.semester === '2' && context.regulation === 'R22'; }
 function isProjectStageTwoSubject(value) { return /\\bproject\\s*stage\\s*[-–]?\\s*(?:ii|2)\\b/i.test(value || ''); }
 `;
 const builderContext = vm.createContext({});
 vm.runInContext(
-  builderStubs + extractFunction('buildClassAssignments') + '\nglobalThis.build = buildClassAssignments;',
+  builderStubs +
+  extractFunction('isR22ThreeTwoITInternship') +
+  extractFunction('buildClassAssignments') +
+  '\nglobalThis.build = buildClassAssignments; globalThis.isITInternship = isR22ThreeTwoITInternship;',
   builderContext
 );
 
@@ -87,6 +90,14 @@ for (const branch of ['IT', 'AIML']) {
   assert.equal(internshipAssignments[0].targetHours, 2);
   assert.equal(internshipAssignments[0].isLab, true);
 }
+const itThreeTwoContext = { regulation: 'R22', year: '3', semester: '2', branch: 'IT' };
+assert.equal(builderContext.isITInternship(itThreeTwoContext, 'CS606PW', internshipSubject), true);
+assert.equal(builderContext.isITInternship(itThreeTwoContext, '', 'INTERNSHIP'), true);
+assert.equal(builderContext.isITInternship(
+  { regulation: 'R22', year: '3', semester: '1', branch: 'IT' },
+  'CS606PW',
+  internshipSubject
+), false);
 
 const expectedTargets = {
   'Algorithms': 4,
