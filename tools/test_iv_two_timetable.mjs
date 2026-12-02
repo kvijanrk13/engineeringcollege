@@ -175,6 +175,33 @@ vm.runInContext(
 );
 
 for (const branch of ['IT', 'AIML']) {
+  const context = { regulation: 'R22', year: '3', semester: '2', branch };
+  const assignments = builderContext.build([{
+    subjectCode: 'CS606PW',
+    subjectName: internshipSubject,
+    facultyKey: 'internship-faculty'
+  }], context);
+  const slots = days.flatMap(day => periodOrder.map(period => ({
+    value: '',
+    dataset: { day, period },
+    cell: { style: { display: 'table-cell' }, colSpan: 1 }
+  })));
+  generatorContext.setActiveSlots(slots);
+  const result = generatorContext.generate({ ...context, slots }, assignments, new Map(), null);
+  assert.equal(result.totalHours, 2);
+  assert.equal(result.counts[internshipSubject], 2);
+  assert.equal(result.labMergedCount, 1);
+  const internshipStart = slots.find(slot => slot.value === 'INTERNSHIP');
+  assert.ok(internshipStart, `${branch} should schedule Internship`);
+  const startIndex = periodOrder.indexOf(internshipStart.dataset.period);
+  const nextSlot = slots.find(slot =>
+    slot.dataset.day === internshipStart.dataset.day &&
+    slot.dataset.period === periodOrder[startIndex + 1]);
+  assert.ok(nextSlot);
+  assert.equal(nextSlot.cell.style.display, 'none');
+}
+
+for (const branch of ['IT', 'AIML']) {
   const selections = Object.keys(expectedTargets).map((subjectName, index) => ({
     subjectName,
     facultyKey: subjectName === 'Seminar' ? 'faculty-0' : `faculty-${index}`
