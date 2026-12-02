@@ -2563,8 +2563,11 @@ Exam Branch
             localStorage.setItem(labTimeTablePurgeFlag, '1');
         }
 
-        function getAllSavedClassContexts() {
-            const saved = localStorage.getItem(getActiveTimeTableStorageKey());
+        function getAllSavedClassContexts(person) {
+            const storageKey = person === undefined
+                ? getActiveTimeTableStorageKey()
+                : getTimeTableStorageKey(person);
+            const saved = localStorage.getItem(storageKey);
             if (!saved) return [];
             try {
                 const payload = JSON.parse(saved);
@@ -3556,7 +3559,7 @@ Exam Branch
             });
         }
 
-        function moveLabRoomConflict(entries, movingEntry) {
+        function moveLabRoomConflict(entries, movingEntry, otherPersonEntries) {
             const context = movingEntry.context;
             const ignoredSlots = new Set([movingEntry.slot]);
             const nextSlot = getNextClassSlotInRow(movingEntry.slot, context.slotSelector, true);
@@ -3570,7 +3573,7 @@ Exam Branch
                     normalizeClassValue(candidate.dataset.day) !== 'SAT' &&
                     !contextHasOtherLabOnDay(movingEntry.context, candidate.dataset.day, ignoredSlots) &&
                     canMoveSubjectToClassSlot(context.slots, candidate, movingEntry.subjectName, movingEntry.duration, ignoredSlots) &&
-                    !targetHasLabRoomConflict(entries, movingEntry, candidate);
+                    !targetHasLabRoomConflict(entries.concat(otherPersonEntries || []), movingEntry, candidate);
             });
 
             return Boolean(targetSlot && moveClassSlotValue(context.slots, movingEntry.slot, targetSlot, context.slotSelector));
@@ -3578,6 +3581,9 @@ Exam Branch
 
         function repairAllClassLabRoomConflicts(classContexts, selections) {
             const contexts = classContexts || getClassTimeTableContexts(selections);
+            const otherPersonLabEntries = getOtherPersonScheduleResourceEntries().filter(function (entry) {
+                return entry.isLab;
+            });
             let repairedCount = 0;
             let guard = 0;
 
@@ -3588,7 +3594,7 @@ Exam Branch
                 if (!conflict) {
                     break;
                 }
-                if (!moveLabRoomConflict(entries, conflict.conflicting)) {
+                if (!moveLabRoomConflict(entries, conflict.conflicting, otherPersonLabEntries)) {
                     clearClassSlotValue(conflict.conflicting.slot);
                 }
                 repairedCount += 1;
@@ -3672,6 +3678,9 @@ Exam Branch
 
         function repairAllFacultyConflicts(classContexts, selections) {
             const contexts = classContexts || getClassTimeTableContexts();
+            const otherPersonFacultyEntries = getOtherPersonScheduleResourceEntries().filter(function (entry) {
+                return Boolean(entry.facultyKey);
+            });
             let repairedCount = 0;
             let guard = 0;
 
@@ -3741,7 +3750,19 @@ Exam Branch
                             return false;
                         }
                     }
-                    return true;
+                    return !otherPersonFacultyEntries.some(function (entry) {
+                        if (entry.facultyKey !== conflictingEntry.facultyKey || entry.day !== targetDay) {
+                            return false;
+                        }
+                        for (let candidateOffset = 0; candidateOffset < duration; candidateOffset += 1) {
+                            for (let occupiedOffset = 0; occupiedOffset < entry.duration; occupiedOffset += 1) {
+                                if (Math.abs(targetPeriod + candidateOffset - (entry.periodIndex + occupiedOffset)) <= 1) {
+                                    return true;
+                                }
+                            }
+                        }
+                        return false;
+                    });
                 });
 
                 if (targetSlot) {
@@ -3977,9 +3998,9 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
              const assignments = buildClassAssignments(classSelections, context);
              const subjectPeriodUsageMap = createSubjectPeriodUsageMap();
              const labDaysUsed = new Set();
-             const days = Array.from(new Set((context.slots || []).map(function (slot) {
+             const days = shuffleTimetableValues(Array.from(new Set((context.slots || []).map(function (slot) {
                  return slot.dataset.day || '';
-             }).filter(Boolean)));
+             }).filter(Boolean))));
              let filledCount = 0;
 
              const freshFacultyMap = createFacultyOccupancyMap();
@@ -8359,6 +8380,12 @@ const savedSelections = getTimeTableSelections();
             });
         }
 
+        function getTimeTableSelectionsForPerson(person) {
+            return getStoredSubjectSelections().filter(function (selection) {
+                return String(selection.person || '') === String(person || '');
+            });
+        }
+
         function storeSubjectSelections(selections) {
             localStorage.setItem(subjectSelectionStorageKey, JSON.stringify(sortSubjectSelectionsByFaculty(selections)));
         }
@@ -9964,6 +9991,51 @@ const savedSelections = getTimeTableSelections();
             return getFacultyScheduleKey(selection);
         }
 
+        function getOtherPersonScheduleResourceEntries() {
+            const entries = [];
+            if (!['1', '2'].includes(activeTimeTablePerson)) {
+                return entries;
+            }
+
+            ['1', '2'].forEach(function (person) {
+                if (person === activeTimeTablePerson) {
+                    return;
+                }
+                const selections = getTimeTableSelectionsForPerson(person);
+                getAllSavedClassContexts(person).forEach(function (context) {
+                    const assignments = buildClassAssignments(getSelectionsForClassContext(selections, context), context);
+                    (context.slots || []).forEach(function (slot) {
+                        const value = (slot.value || '').trim();
+                        const periodIndex = getSlotPeriodIndex(slot);
+                        const assignment = findClassAssignmentByLabel(assignments, getComparableSubjectValue(value));
+                        if (!value || !assignment || periodIndex < 0) {
+                            return;
+                        }
+
+                        const cell = getTimeTableSlotCell(slot);
+                        const duration = cell && cell.colSpan > 1
+                            ? cell.colSpan
+                            : (assignment.isLab ? 2 : 1);
+                        entries.push({
+                            person: person,
+                            facultyKey: assignment.facultyKey,
+                            day: slot.dataset.day || '',
+                            periodIndex: periodIndex,
+                            startPeriodIndex: periodIndex,
+                            duration: duration,
+                            isLab: assignment.isLab,
+                            labRoomKey: assignment.isLab
+                                ? (getLabRoomKey(extractLabRoomNumber(value) || assignment.labRoomNumber ||
+                                    getStandardLabRoomNumber(assignment.displayName || assignment.subjectName)) || 'UNASSIGNED')
+                                : ''
+                        });
+                    });
+                });
+            });
+
+            return entries;
+        }
+
         function prePopulateOccupancyMapsFromExistingData(facultyOccupancyMap, labRoomOccupancyMap) {
             const allSlots = timeTableSlots.concat(getEmptyTimeTableSlots());
             allSlots.forEach(function (slot) {
@@ -10028,6 +10100,17 @@ const savedSelections = getTimeTableSelections();
                         reserveLabRoomPeriods(labRoomOccupancyMap, labAssignment, day, periodIndex, duration);
                     }
                 });
+            });
+            getOtherPersonScheduleResourceEntries().forEach(function (entry) {
+                if (entry.facultyKey) {
+                    reserveFacultyPeriods(facultyOccupancyMap, entry.facultyKey, entry.day, entry.periodIndex, entry.duration);
+                }
+                if (entry.isLab) {
+                    reserveLabRoomPeriods(labRoomOccupancyMap, {
+                        isLab: true,
+                        labRoomNumber: entry.labRoomKey
+                    }, entry.day, entry.periodIndex, entry.duration);
+                }
             });
         }
 
@@ -10925,6 +11008,96 @@ const savedSelections = getTimeTableSelections();
                 }
             });
         }
+        function shuffleTimetableValues(values) {
+            const shuffled = (values || []).slice();
+            for (let index = shuffled.length - 1; index > 0; index -= 1) {
+                const swapIndex = Math.floor(Math.random() * (index + 1));
+                const value = shuffled[index];
+                shuffled[index] = shuffled[swapIndex];
+                shuffled[swapIndex] = value;
+            }
+            return shuffled;
+        }
+
+        function shuffleFixedPlanTheorySlots(plan, assignments) {
+            const shuffledPlan = {};
+            Object.keys(plan || {}).forEach(function (day) {
+                const labels = (plan[day] || []).slice();
+                const theoryIndexes = [];
+                labels.forEach(function (label, periodIndex) {
+                    if (!label || isLaboratoryScheduleValue(label)) {
+                        return;
+                    }
+                    const assignment = findClassAssignmentByLabel(assignments, label);
+                    const key = normalizeSubjectNameForSchedule(label);
+                    if (assignment && !assignment.isLab && !assignment.isActivity &&
+                        key !== 'SPORTS' && !timetableActivityOrder.has(key)) {
+                        theoryIndexes.push(periodIndex);
+                    }
+                });
+                if (theoryIndexes.length < 2) {
+                    shuffledPlan[day] = labels;
+                    return;
+                }
+
+                const originalLabels = theoryIndexes.map(function (index) { return labels[index]; });
+                let bestLabels = originalLabels;
+                let bestAdjacentRepeats = Number.MAX_SAFE_INTEGER;
+                for (let attempt = 0; attempt < 32; attempt += 1) {
+                    const candidate = shuffleTimetableValues(originalLabels);
+                    let adjacentRepeats = 0;
+                    for (let index = 1; index < theoryIndexes.length; index += 1) {
+                        if (theoryIndexes[index] === theoryIndexes[index - 1] + 1 &&
+                            normalizeSubjectNameForSchedule(candidate[index]) === normalizeSubjectNameForSchedule(candidate[index - 1])) {
+                            adjacentRepeats += 1;
+                        }
+                    }
+                    if (adjacentRepeats < bestAdjacentRepeats) {
+                        bestLabels = candidate;
+                        bestAdjacentRepeats = adjacentRepeats;
+                    }
+                    if (adjacentRepeats === 0) {
+                        break;
+                    }
+                }
+                let hasDifferentOrder = bestLabels.some(function (label, index) {
+                    return normalizeSubjectNameForSchedule(label) !== normalizeSubjectNameForSchedule(originalLabels[index]);
+                });
+                if (!hasDifferentOrder) {
+                    for (let firstIndex = 0; firstIndex < bestLabels.length && !hasDifferentOrder; firstIndex += 1) {
+                        for (let secondIndex = firstIndex + 1; secondIndex < bestLabels.length; secondIndex += 1) {
+                            if (normalizeSubjectNameForSchedule(bestLabels[firstIndex]) ===
+                                normalizeSubjectNameForSchedule(bestLabels[secondIndex])) {
+                                continue;
+                            }
+                            const candidate = bestLabels.slice();
+                            const value = candidate[firstIndex];
+                            candidate[firstIndex] = candidate[secondIndex];
+                            candidate[secondIndex] = value;
+                            let adjacentRepeats = 0;
+                            for (let index = 1; index < theoryIndexes.length; index += 1) {
+                                if (theoryIndexes[index] === theoryIndexes[index - 1] + 1 &&
+                                    normalizeSubjectNameForSchedule(candidate[index]) === normalizeSubjectNameForSchedule(candidate[index - 1])) {
+                                    adjacentRepeats += 1;
+                                }
+                            }
+                            if (adjacentRepeats <= bestAdjacentRepeats) {
+                                bestLabels = candidate;
+                                bestAdjacentRepeats = adjacentRepeats;
+                                hasDifferentOrder = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                theoryIndexes.forEach(function (periodIndex, index) {
+                    labels[periodIndex] = bestLabels[index];
+                });
+                shuffledPlan[day] = labels;
+            });
+            return shuffledPlan;
+        }
+
         function applyTwoOnePlanForSelectedSubjects(context, assignments, plan) {
             if (!plan) {
                 return false;
@@ -10935,22 +11108,22 @@ const savedSelections = getTimeTableSelections();
             const filteredPlan = {};
             let hasSelected = false;
             Object.keys(plan).forEach(function (day) {
-                const kept = (plan[day] || []).filter(function (label) {
+                const kept = (plan[day] || []).map(function (label) {
                     if (!label) {
-                        return false;
+                        return '';
                     }
                     const isSelected = selectedKeys.has(normalizeSubjectNameForSchedule(label));
                     if (isSelected) {
                         hasSelected = true;
                     }
-                    return isSelected;
+                    return isSelected ? label : '';
                 });
                 filteredPlan[day] = kept;
             });
             if (!hasSelected) {
                 return false;
             }
-            return applyFixedDisplayPlan(context, filteredPlan);
+            return applyFixedDisplayPlan(context, shuffleFixedPlanTheorySlots(filteredPlan, assignments));
         }
 
         // Constraint-driven generator for 2-1 and 3-1 timetables. Guarantees, for the
@@ -10974,9 +11147,9 @@ const savedSelections = getTimeTableSelections();
             const subjectKeyOf = function (assignment) {
                 return normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName);
             };
-            const days = Array.from(new Set((context.slots || []).map(function (slot) {
+            const days = shuffleTimetableValues(Array.from(new Set((context.slots || []).map(function (slot) {
                 return slot.dataset.day || '';
-            }).filter(Boolean)));
+            }).filter(Boolean))));
 
             const usedPeriods = new Map();
             const usedDays = new Map();
@@ -11063,7 +11236,7 @@ const savedSelections = getTimeTableSelections();
                 const key = subjectKeyOf(assignment);
                 let placed = 0;
                 let attempts = 0;
-                let periodCursor = idx % periodOrder.length;
+                let periodCursor = Math.floor(Math.random() * periodOrder.length);
                 while (placed < target && attempts < 300) {
                     attempts += 1;
                     let placedThisSubject = false;
@@ -11075,12 +11248,6 @@ const savedSelections = getTimeTableSelections();
                         for (let p = 0; p < periodOrder.length && !placedThisSubject; p += 1) {
                             const periodIndex = (periodCursor + p) % periodOrder.length;
                             if (subjectUsedPeriods(key).has(periodIndex)) {
-                                continue;
-                            }
-                            // Prevent continuous hours for same subject on same day
-                            const prevPeriodOccupied = subjectUsedPeriods(key).has(periodIndex - 1);
-                            const nextPeriodOccupied = subjectUsedPeriods(key).has(periodIndex + 1);
-                            if (prevPeriodOccupied || nextPeriodOccupied) {
                                 continue;
                             }
                             if (!slotFree(day, periodIndex)) {
@@ -11102,7 +11269,7 @@ const savedSelections = getTimeTableSelections();
             }
             function placeMergedBlock(assignment, idx, duration) {
                 const key = subjectKeyOf(assignment);
-                const startCandidates = requiresMorningTheoryCoverage(context) ? [3, 0] : [0, 3];
+                const startCandidates = requiresMorningTheoryCoverage(context) ? [3, 0] : shuffleTimetableValues([0, 3]);
                 let placed = false;
                 for (let d = 0; d < days.length && !placed; d += 1) {
                     const day = days[(idx + d) % days.length];
@@ -11133,14 +11300,14 @@ const savedSelections = getTimeTableSelections();
                 }
             }
 
-            const labs = (assignments || []).filter(function (a) { return a.isLab; });
-            const sports = (assignments || []).filter(function (a) { return isSports(a); });
-            const otherActivities = (assignments || []).filter(function (a) {
+            const labs = shuffleTimetableValues((assignments || []).filter(function (a) { return a.isLab; }));
+            const sports = shuffleTimetableValues((assignments || []).filter(function (a) { return isSports(a); }));
+            const otherActivities = shuffleTimetableValues((assignments || []).filter(function (a) {
                 return !a.isLab && !isSports(a) && a.isActivity;
-            });
-            const theory = (assignments || []).filter(function (a) {
+            }));
+            const theory = shuffleTimetableValues((assignments || []).filter(function (a) {
                 return !a.isLab && !isSports(a) && !a.isActivity;
-            });
+            }));
 
             if (requiresMorningTheoryCoverage(context)) {
                 theory.forEach(function (assignment, assignmentIndex) {
@@ -11186,15 +11353,16 @@ const savedSelections = getTimeTableSelections();
         function generateClassTimeTableSlotsForContext(context, classSelections, occupancyMap, labRoomOccupancyMap) {
             const assignments = buildClassAssignments(classSelections, context);
             const shouldUseFlexibleLabPlacement = hasLabRoomSelections(classSelections);
-            const placementAssignments = assignments.slice().sort(function (left, right) {
-                if (left.isLab !== right.isLab) {
-                    return left.isLab ? -1 : 1;
-                }
-                if (left.isActivity !== right.isActivity) {
-                    return left.isActivity ? 1 : -1;
-                }
-                return 0;
-            });
+            const placementAssignments = shuffleTimetableValues(assignments.filter(function (assignment) {
+                return assignment.isLab;
+            })).concat(
+                shuffleTimetableValues(assignments.filter(function (assignment) {
+                    return !assignment.isLab && !assignment.isActivity;
+                })),
+                shuffleTimetableValues(assignments.filter(function (assignment) {
+                    return assignment.isActivity;
+                }))
+            );
             const counts = {};
             const labDaysUsed = new Set();
             const subjectPeriodUsageMap = createSubjectPeriodUsageMap();
@@ -11264,15 +11432,15 @@ const savedSelections = getTimeTableSelections();
                 return summarizeClassAssignmentsFromSlots(context, assignments);
             }
 
-            const days = Array.from(new Set(context.slots.map(function (slot) {
+            const days = shuffleTimetableValues(Array.from(new Set(context.slots.map(function (slot) {
                 return slot.dataset.day || '';
-            }).filter(Boolean)));
+            }).filter(Boolean))));
 
             if (requiresMorningTheoryCoverage(context)) {
-                const theoryAssignments = assignments.filter(function (assignment) {
+                const theoryAssignments = shuffleTimetableValues(assignments.filter(function (assignment) {
                     return !assignment.isLab && !assignment.isActivity &&
                         normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName) !== 'SPORTS';
-                });
+                }));
                 theoryAssignments.forEach(function (assignment, assignmentIndex) {
                     if ((assignment.targetHours || 0) < 1) {
                         return;
@@ -11302,7 +11470,9 @@ const savedSelections = getTimeTableSelections();
                     const assignment = findClassAssignmentByLabel(assignments, getComparableSubjectValue(slot.value));
                     return assignment && !assignment.isActivity ? assignment.subjectName : '';
                 }).filter(Boolean));
-                periodOrder.forEach(function (period, periodIndex) {
+                shuffleTimetableValues(periodOrder.map(function (_, periodIndex) {
+                    return periodIndex;
+                })).forEach(function (periodIndex) {
                     for (let offset = 0; offset < placementAssignments.length; offset += 1) {
                         const assignment = placementAssignments[(dayIndex + periodIndex + offset) % placementAssignments.length];
                         const remainingHours = assignment.targetHours - assignment.placedHours;
@@ -11339,13 +11509,17 @@ const savedSelections = getTimeTableSelections();
             });
 
             placementAssignments.forEach(function (assignment, assignmentIndex) {
+                const candidatePeriodIndexes = shuffleTimetableValues(periodOrder.map(function (_, index) {
+                    return index;
+                }));
                 let guard = 0;
                 while (assignment.placedHours < assignment.targetHours && guard < 100) {
                     guard += 1;
                     let placed = false;
                     for (let dayOffset = 0; dayOffset < days.length && !placed; dayOffset += 1) {
                         const day = days[(assignmentIndex + dayOffset) % days.length];
-                        for (let periodIndex = 0; periodIndex < periodOrder.length; periodIndex += 1) {
+                        for (let periodPosition = 0; periodPosition < candidatePeriodIndexes.length; periodPosition += 1) {
+                            const periodIndex = candidatePeriodIndexes[periodPosition];
                             const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
                             if (assignment.isLab && ![0, 3].includes(periodIndex)) {
                                 continue;
@@ -11381,13 +11555,17 @@ const savedSelections = getTimeTableSelections();
             });
 
             placementAssignments.forEach(function (assignment, assignmentIndex) {
+                const candidatePeriodIndexes = shuffleTimetableValues(periodOrder.map(function (_, index) {
+                    return index;
+                }));
                 let guard = 0;
                 while (assignment.placedHours < assignment.targetHours && guard < 100) {
                     guard += 1;
                     let placed = false;
                     for (let dayOffset = 0; dayOffset < days.length && !placed; dayOffset += 1) {
                         const day = days[(assignmentIndex + dayOffset) % days.length];
-                        for (let periodIndex = 0; periodIndex < periodOrder.length; periodIndex += 1) {
+                        for (let periodPosition = 0; periodPosition < candidatePeriodIndexes.length; periodPosition += 1) {
+                            const periodIndex = candidatePeriodIndexes[periodPosition];
                             const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
                             if (assignment.isLab && ![0, 3].includes(periodIndex)) {
                                 continue;
@@ -11424,13 +11602,17 @@ const savedSelections = getTimeTableSelections();
 
             placementAssignments.forEach(function (assignment, assignmentIndex) {
                 assignment.placedHours = Math.max(assignment.placedHours, countClassAssignmentHours(context, assignment));
+                const candidatePeriodIndexes = shuffleTimetableValues(periodOrder.map(function (_, index) {
+                    return index;
+                }));
                 let guard = 0;
                 while (assignment.placedHours < assignment.targetHours && guard < 100) {
                     guard += 1;
                     let placed = false;
                     for (let dayOffset = 0; dayOffset < days.length && !placed; dayOffset += 1) {
                         const day = days[(assignmentIndex + dayOffset) % days.length];
-                        for (let periodIndex = 0; periodIndex < periodOrder.length; periodIndex += 1) {
+                        for (let periodPosition = 0; periodPosition < candidatePeriodIndexes.length; periodPosition += 1) {
+                            const periodIndex = candidatePeriodIndexes[periodPosition];
                             const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
                             if (assignment.isLab && ![0, 3].includes(periodIndex)) {
                                 continue;
@@ -11467,13 +11649,17 @@ const savedSelections = getTimeTableSelections();
 
             placementAssignments.forEach(function (assignment, assignmentIndex) {
                 assignment.placedHours = Math.max(assignment.placedHours, countClassAssignmentHours(context, assignment));
+                const candidatePeriodIndexes = shuffleTimetableValues(periodOrder.map(function (_, index) {
+                    return index;
+                }));
                 let guard = 0;
                 while (assignment.placedHours < assignment.targetHours && guard < 100) {
                     guard += 1;
                     let placed = false;
                     for (let dayOffset = 0; dayOffset < days.length && !placed; dayOffset += 1) {
                         const day = days[(assignmentIndex + dayOffset) % days.length];
-                        for (let periodIndex = 0; periodIndex < periodOrder.length; periodIndex += 1) {
+                        for (let periodPosition = 0; periodPosition < candidatePeriodIndexes.length; periodPosition += 1) {
+                            const periodIndex = candidatePeriodIndexes[periodPosition];
                             const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
                             if (assignment.isLab && ![0, 3].includes(periodIndex)) {
                                 continue;
