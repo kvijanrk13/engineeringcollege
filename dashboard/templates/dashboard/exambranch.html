@@ -10523,7 +10523,9 @@ const savedSelections = getTimeTableSelections();
                     (isR22ThreeTwoITContext(context) && normalizeSubjectNameForSchedule(displayName) === 'SEMINAR');
                 const isActivity = /^(SPORTS|LIBRARY|MENTORING|EVS\/IKS|VEGS)$/i.test(displayName) ||
                     isThreeTwoSeminar || isProjectStageTwo || isFourTwoSeminar;
-                const isLab = isLaboratorySubject(subjectName) || isLaboratorySubject(displayName) ||
+                const isInternship = normalizeSubjectNameForSchedule(selection.subjectCode || '') === 'CS606PW' ||
+                    normalizeSubjectNameForSchedule(displayName) === 'INTERNSHIP';
+                const isLab = isInternship || isLaboratorySubject(subjectName) || isLaboratorySubject(displayName) ||
                     (isR22ThreeTwoAIML && isR22ThreeTwoAIMLInternship(subjectName));
                 assignmentMap.set(key, {
                     selection: selection,
@@ -10533,14 +10535,14 @@ const savedSelections = getTimeTableSelections();
                     labRoomNumber: selection.labRoomNumber || getStandardLabRoomNumber(displayName),
                     isLab: isLab,
                     isActivity: isActivity,
-                    targetHours: isLab ? 2 : (isR22FourTwo
+                    targetHours: isInternship ? 2 : (isLab ? 2 : (isR22FourTwo
                         ? (isProjectStageTwo ? 18 : (isFourTwoSeminar ? 3 : (isActivity ? 1 : 4)))
                         : (isR22ThreeTwoAIML && isActivity ? 1 : (isR25TwoTwo
                             ? (isR25TwoTwoIT && /^(VEGS|NJRJDU)$/i.test(displayName) ? 2 :
                                 (isActivity ? 1 : (/^(SPORTS|LIBRARY)$/i.test(displayName) ? 1 : 4)))
                             : (isR25TwoOneReducedLoad
                                 ? (/^(SPORTS|EVS\/IKS|VEGS)$/i.test(displayName) ? 2 : (/^(LIBRARY|MENTORING)$/i.test(displayName) ? 1 : 4))
-                                : (isActivity ? 1 : 5))))),
+                                : (isActivity ? 1 : 5)))))),
                     placedHours: 0
                 });
             });

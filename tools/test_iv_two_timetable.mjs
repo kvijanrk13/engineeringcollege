@@ -54,7 +54,10 @@ const builderStubs = `
 function normalizeSubjectNameForSchedule(value) { return String(value || '').trim().toUpperCase(); }
 function normalizeSubjectSelections(value) { return value || []; }
 function shouldExcludeFromMainClassTimeTable() { return false; }
-function getShortSubjectLabel(value) { return /project\\s*stage/i.test(value) ? 'Project Stage-II' : String(value).trim(); }
+function getShortSubjectLabel(value) {
+  if (/industrial oriented mini project.*internship.*skill development course/i.test(value)) return 'INTERNSHIP';
+  return /project\\s*stage/i.test(value) ? 'Project Stage-II' : String(value).trim();
+}
 function getFacultyScheduleKey(selection) { return selection.facultyKey || ''; }
 function getStandardLabRoomNumber() { return ''; }
 function isLaboratorySubject() { return false; }
@@ -72,6 +75,18 @@ vm.runInContext(
   builderStubs + extractFunction('buildClassAssignments') + '\nglobalThis.build = buildClassAssignments;',
   builderContext
 );
+
+for (const branch of ['IT', 'AIML']) {
+  const internshipAssignments = builderContext.build([{
+    subjectCode: 'CS606PW',
+    subjectName: internshipSubject,
+    facultyKey: 'internship-faculty'
+  }], { regulation: 'R22', year: '3', semester: '2', branch });
+  assert.equal(internshipAssignments.length, 1);
+  assert.equal(internshipAssignments[0].displayName, 'INTERNSHIP');
+  assert.equal(internshipAssignments[0].targetHours, 2);
+  assert.equal(internshipAssignments[0].isLab, true);
+}
 
 const expectedTargets = {
   'Algorithms': 4,
