@@ -8991,6 +8991,9 @@ const savedSelections = getTimeTableSelections();
             const slotSelector = targetSlots.some(function (slot) { return slot.classList.contains('empty-timetable-slot'); })
                 ? '.empty-timetable-slot'
                 : '.timetable-slot';
+            if (slotSelector === '.timetable-slot') {
+                restoreProjectStageTwoMergesFromValues(targetSlots);
+            }
             targetSlots.forEach(function (slot) {
                 const subjectName = (slot.value || '').trim();
                 if (!subjectName || !isLaboratoryScheduleValue(subjectName)) {
@@ -9038,6 +9041,46 @@ const savedSelections = getTimeTableSelections();
                 }
 
                 mergeSlotWithNextPeriod(slot, subjectName, slotSelector);
+            });
+        }
+
+        function restoreProjectStageTwoMergesFromValues(slots) {
+            const targetSlots = slots || timeTableSlots;
+            const projectPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+            const startPeriod = periodOrder.indexOf(projectPeriods[0]);
+            if (startPeriod < 0 || projectPeriods.some(function (period, offset) {
+                return periodOrder[startPeriod + offset] !== period;
+            })) {
+                return;
+            }
+
+            targetSlots.forEach(function (slot) {
+                const subjectName = (slot.value || '').trim();
+                if (!isProjectStageTwoSubject(subjectName) || slot.dataset.period !== projectPeriods[0]) {
+                    return;
+                }
+
+                const daySlots = projectPeriods.map(function (period) {
+                    return getClassSlot(slot.dataset.day, period, targetSlots);
+                });
+                const cells = daySlots.map(getTimeTableSlotCell);
+                if (daySlots.some(function (daySlot) { return !daySlot; }) ||
+                    cells.some(function (cell) { return !cell || cell.style.display === 'none'; }) ||
+                    cells[0].colSpan > 1 ||
+                    daySlots.slice(1).some(function (daySlot) {
+                        const value = (daySlot.value || '').trim();
+                        return value && !isProjectStageTwoSubject(value);
+                    })) {
+                    return;
+                }
+
+                cells[0].colSpan = projectPeriods.length;
+                cells[0].classList.add('lab-merged-cell');
+                daySlots[0].classList.add('lab-merged-slot');
+                daySlots.slice(1).forEach(function (daySlot, index) {
+                    daySlot.value = '';
+                    cells[index + 1].style.display = 'none';
+                });
             });
         }
 
@@ -11489,10 +11532,17 @@ const savedSelections = getTimeTableSelections();
                 const key = subjectKeyOf(assignment);
                 dailySlots.forEach(function (slots, index) {
                     const day = days[index];
-                    slots.forEach(function (slot, offset) {
-                        slot.value = getAssignmentSlotDisplayName(assignment);
-                        subjectUsedPeriods(key).add(startPeriod + offset);
+                    const firstCell = getTimeTableSlotCell(slots[0]);
+                    slots[0].value = getAssignmentSlotDisplayName(assignment);
+                    firstCell.colSpan = duration;
+                    firstCell.classList.add('lab-merged-cell');
+                    slots[0].classList.add('lab-merged-slot');
+                    slots.slice(1).forEach(function (slot, offset) {
+                        slot.value = '';
+                        getTimeTableSlotCell(slot).style.display = 'none';
+                        subjectUsedPeriods(key).add(startPeriod + offset + 1);
                     });
+                    subjectUsedPeriods(key).add(startPeriod);
                     subjectUsedDays(key).add(day);
                     if (occupancyMap && assignment.facultyKey) {
                         reserveFacultyPeriods(occupancyMap, assignment.facultyKey, day, startPeriod, duration);
@@ -12455,7 +12505,7 @@ const savedSelections = getTimeTableSelections();
             });
         }
 
-        function mergeIndividualSlotWithNextPeriod(slot, subjectName) {
+        function mergeIndividualSlotWithNextPeriod(slot, subjectName, duration) {
             const cell = slot.closest('td');
             const row = cell ? cell.closest('tr') : null;
             if (!cell || !row) {
@@ -12464,39 +12514,50 @@ const savedSelections = getTimeTableSelections();
 
             const cells = Array.from(row.children);
             const currentIndex = cells.indexOf(cell);
-            const nextCell = cells[currentIndex + 1];
-            if (!nextCell || nextCell.classList.contains('individual-break') || nextCell.style.display === 'none') {
-                return false;
+            const span = Math.max(2, Number(duration) || 2);
+            const mergedSlots = [];
+            for (let offset = 1; offset < span; offset += 1) {
+                const nextCell = cells[currentIndex + offset];
+                const nextSlot = nextCell && nextCell.querySelector('.individual-timetable-slot');
+                if (!nextCell || nextCell.classList.contains('individual-break') ||
+                    nextCell.style.display === 'none' || !nextSlot ||
+                    (nextSlot.value.trim() && normalizeSubjectNameForSchedule(nextSlot.value) !==
+                        normalizeSubjectNameForSchedule(subjectName))) {
+                    return false;
+                }
+                mergedSlots.push({ cell: nextCell, slot: nextSlot });
             }
-
-            const nextSlot = nextCell.querySelector('.individual-timetable-slot');
-            if (!nextSlot) {
+            if (!mergedSlots.length) {
                 return false;
             }
 
             slot.value = subjectName;
-            nextSlot.value = '';
-            cell.colSpan = 2;
+            cell.colSpan = span;
             cell.classList.add('lab-merged-cell');
             slot.classList.add('lab-merged-slot');
-            nextCell.style.display = 'none';
+            mergedSlots.forEach(function (merged) {
+                merged.slot.value = '';
+                merged.cell.style.display = 'none';
+            });
             return true;
         }
 
         function restoreIndividualLabMergesFromValues(card) {
             const labStartPeriods = ['9:30-10:30', '1:20-2:15'];
+            const projectStageTwoStartPeriod = '1:20-2:15';
             getIndividualTimeTableSlots(card).forEach(function (slot) {
                 const subjectName = (slot.value || '').trim();
+                const isProjectStageTwo = isProjectStageTwoSubject(subjectName) &&
+                    slot.dataset.period === projectStageTwoStartPeriod;
                 if (
                     !subjectName ||
-                    !(
-                        (isLaboratoryScheduleValue(subjectName) && labStartPeriods.includes(slot.dataset.period))
-                    )
+                    (!isProjectStageTwo &&
+                        !(isLaboratoryScheduleValue(subjectName) && labStartPeriods.includes(slot.dataset.period)))
                 ) {
                     return;
                 }
 
-                mergeIndividualSlotWithNextPeriod(slot, subjectName);
+                mergeIndividualSlotWithNextPeriod(slot, subjectName, isProjectStageTwo ? 3 : 2);
             });
         }
 
@@ -12567,8 +12628,8 @@ const savedSelections = getTimeTableSelections();
                     const rowCells = Array.from(row.children);
                     const nextCell = rowCells[rowCells.indexOf(classCell) + 1];
                     const nextClassSlot = nextCell ? nextCell.querySelector(context.slotSelector || '.timetable-slot') : null;
-                    if (nextClassSlot && mergeIndividualSlotWithNextPeriod(individualSlot, displayValue)) {
-                        filledHours += 2;
+                    if (nextClassSlot && mergeIndividualSlotWithNextPeriod(individualSlot, displayValue, classCell.colSpan)) {
+                        filledHours += classCell.colSpan;
                         return;
                     }
 
@@ -12608,7 +12669,8 @@ const savedSelections = getTimeTableSelections();
                             const subjectName = (classSlot.value || '').trim();
                             const displayValue = subjectName ? (primaryContext.label ? primaryContext.label + ' - ' : '') + subjectName : '';
                             const classCell = getTimeTableSlotCell(classSlot);
-                            if (classCell && classCell.colSpan > 1 && mergeIndividualSlotWithNextPeriod(individualSlot, displayValue)) {
+                            if (classCell && classCell.colSpan > 1 &&
+                                mergeIndividualSlotWithNextPeriod(individualSlot, displayValue, classCell.colSpan)) {
                                 totalFilledHours += classCell.colSpan;
                             } else {
                                 individualSlot.value = displayValue;

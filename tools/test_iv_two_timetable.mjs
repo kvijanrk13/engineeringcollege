@@ -186,6 +186,35 @@ const expectedTargets = {
 };
 const periodOrder = ['9:30-10:30', '10:30-11:30', '11:40-12:40', '1:20-2:15', '2:15-3:10', '3:15-4:10'];
 const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const createClassList = () => ({ add() {}, remove() {}, contains() { return false; } });
+const makeScheduleSlot = (day, period) => ({
+  value: '',
+  dataset: { day, period },
+  classList: createClassList(),
+  cell: {
+    style: { display: 'table-cell' },
+    colSpan: 1,
+    classList: createClassList()
+  }
+});
+
+const fourthYearContext = vm.createContext({});
+vm.runInContext(`
+function normalizeClassValue(value) { return String(value || '').trim().toUpperCase(); }
+function normalizeAcademicLevelValue(value) { return String(value || ''); }
+` + extractFunction('normalizeBranchValue') +
+  extractFunction('isR22FourTwoITContext') +
+  extractFunction('isR22FourTwoAIMLContext') +
+  extractFunction('isR22FourTwoContext') +
+  '\nglobalThis.isRequiredContext = isR22FourTwoContext;',
+  fourthYearContext
+);
+assert.equal(fourthYearContext.isRequiredContext({
+  regulation: 'R22', year: '4', semester: '2', branch: 'IT'
+}), true);
+assert.equal(fourthYearContext.isRequiredContext({
+  regulation: 'R22', year: '4', semester: '2', branch: 'CSE(AI&ML)'
+}), true);
 
 const generatorStubs = `
 const periodOrder = ${JSON.stringify(periodOrder)};
@@ -261,11 +290,77 @@ vm.runInContext(
   generatorContext
 );
 
-const r22ThreeTwoITSlots = days.flatMap(day => periodOrder.map(period => ({
-  value: '',
-  dataset: { day, period },
-  cell: { style: { display: 'table-cell' }, colSpan: 1 }
-})));
+const projectMergeContext = vm.createContext({});
+vm.runInContext(`
+const periodOrder = ${JSON.stringify(periodOrder)};
+function isProjectStageTwoSubject(value) {
+  return /\\bproject\\s*stage\\s*[-–]?\\s*(?:ii|2)\\b/i.test(value || '');
+}
+function getClassSlot(day, period, slots) {
+  return slots.find(slot => slot.dataset.day === day && slot.dataset.period === period) || null;
+}
+function getTimeTableSlotCell(slot) { return slot ? slot.cell : null; }
+` + extractFunction('restoreProjectStageTwoMergesFromValues') +
+  '\nglobalThis.restore = restoreProjectStageTwoMergesFromValues;',
+  projectMergeContext
+);
+for (const legacyDuplicateValues of [false, true]) {
+  const savedProjectSlots = days.flatMap(day => periodOrder.map(period => {
+    const slot = makeScheduleSlot(day, period);
+    if (period === '1:20-2:15' || (legacyDuplicateValues &&
+        ['2:15-3:10', '3:15-4:10'].includes(period))) {
+      slot.value = 'Project Stage-II';
+    }
+    return slot;
+  }));
+  projectMergeContext.restore(savedProjectSlots);
+  const visibleProjectSlots = savedProjectSlots.filter(slot =>
+    slot.value === 'Project Stage-II' && slot.cell.style.display !== 'none');
+  assert.equal(visibleProjectSlots.length, days.length);
+  assert.equal(visibleProjectSlots.reduce((total, slot) => total + slot.cell.colSpan, 0), 18);
+  for (const day of days) {
+    const start = visibleProjectSlots.find(slot => slot.dataset.day === day);
+    assert.equal(start.dataset.period, '1:20-2:15');
+    assert.equal(start.cell.colSpan, 3);
+  }
+}
+
+const individualMergeContext = vm.createContext({});
+vm.runInContext(`
+function normalizeSubjectNameForSchedule(value) { return String(value || '').trim().toUpperCase(); }
+function isProjectStageTwoSubject(value) {
+  return /\\bproject\\s*stage\\s*[-–]?\\s*(?:ii|2)\\b/i.test(value || '');
+}
+function getIndividualTimeTableSlots(card) { return card.slots; }
+` + extractFunction('mergeIndividualSlotWithNextPeriod') +
+  extractFunction('restoreIndividualLabMergesFromValues') +
+  '\nglobalThis.restore = restoreIndividualLabMergesFromValues;',
+  individualMergeContext
+);
+const individualProjectRow = { children: [] };
+const individualProjectSlots = ['1:20-2:15', '2:15-3:10', '3:15-4:10'].map((period, index) => {
+  const slot = {
+    value: index === 0 ? 'IV-II IT - Project Stage-II' : '',
+    dataset: { day: 'MON', period },
+    classList: createClassList()
+  };
+  const cell = {
+    style: { display: '' },
+    colSpan: 1,
+    classList: createClassList(),
+    closest() { return individualProjectRow; },
+    querySelector() { return slot; }
+  };
+  slot.closest = () => cell;
+  individualProjectRow.children.push(cell);
+  return slot;
+});
+individualMergeContext.restore({ slots: individualProjectSlots });
+assert.equal(individualProjectSlots[0].closest('td').colSpan, 3);
+assert.deepEqual(individualProjectSlots.slice(1).map(slot => slot.value), ['', '']);
+assert.deepEqual(individualProjectSlots.slice(1).map(slot => slot.closest('td').style.display), ['none', 'none']);
+
+const r22ThreeTwoITSlots = days.flatMap(day => periodOrder.map(period => makeScheduleSlot(day, period)));
 generatorContext.setActiveSlots(r22ThreeTwoITSlots);
 const r22ThreeTwoITResult = generatorContext.generate(
   { ...itThreeTwoContext, slots: r22ThreeTwoITSlots },
@@ -285,11 +380,7 @@ for (const branch of ['IT', 'AIML']) {
     subjectName: internshipSubject,
     facultyKey: 'internship-faculty'
   }], context);
-  const slots = days.flatMap(day => periodOrder.map(period => ({
-    value: '',
-    dataset: { day, period },
-    cell: { style: { display: 'table-cell' }, colSpan: 1 }
-  })));
+  const slots = days.flatMap(day => periodOrder.map(period => makeScheduleSlot(day, period)));
   generatorContext.setActiveSlots(slots);
   const result = generatorContext.generate({ ...context, slots }, assignments, new Map(), null);
   assert.equal(result.totalHours, branch === 'IT' ? 5 : 2);
@@ -310,7 +401,7 @@ for (const branch of ['IT', 'AIML']) {
   assert.equal(nextSlot.cell.style.display, 'none');
 }
 
-for (const branch of ['IT', 'AIML']) {
+for (const branch of ['IT', 'CSE(AI&ML)']) {
   const selections = Object.keys(expectedTargets).map((subjectName, index) => ({
     subjectName,
     facultyKey: subjectName === 'Seminar' ? 'faculty-0' : `faculty-${index}`
@@ -323,19 +414,20 @@ for (const branch of ['IT', 'AIML']) {
     assert.equal(assignment.targetHours, expectedTargets[assignment.subjectName]);
   }
 
-  const slots = days.flatMap(day => periodOrder.map(period => ({
-    value: '',
-    dataset: { day, period },
-    cell: { style: { display: 'table-cell' }, colSpan: 1 }
-  })));
+  const slots = days.flatMap(day => periodOrder.map(period => makeScheduleSlot(day, period)));
   const occupancy = new Map();
   const result = generatorContext.generate({ ...context, slots }, assignments, occupancy, null);
   assert.equal(result.totalHours, 36);
   for (const assignment of assignments) {
     assert.equal(result.counts[assignment.subjectName], assignment.targetHours);
     const occurrences = slots.filter(slot => slot.value === assignment.displayName);
-    assert.equal(occurrences.length, assignment.targetHours, assignment.subjectName);
-    if (!assignment.subjectName.includes('Project Stage-II')) {
+    if (assignment.subjectName.includes('Project Stage-II')) {
+      assert.equal(occurrences.length, days.length, assignment.subjectName);
+      assert.ok(occurrences.every(slot =>
+        slot.dataset.period === '1:20-2:15' && slot.cell.colSpan === 3),
+      'Project Stage-II should be one merged three-period block per day');
+    } else {
+      assert.equal(occurrences.length, assignment.targetHours, assignment.subjectName);
       assert.equal(new Set(occurrences.map(slot => slot.dataset.day)).size, assignment.targetHours, assignment.subjectName);
       if (assignment.targetHours === 4) {
         assert.ok(new Set(occurrences.map(slot => slot.dataset.period)).size >= 2, assignment.subjectName);
@@ -343,11 +435,16 @@ for (const branch of ['IT', 'AIML']) {
     }
   }
   for (const day of days) {
-    const projectPeriods = slots
-      .filter(slot => slot.dataset.day === day && slot.value === 'Project Stage-II')
-      .map(slot => slot.dataset.period)
-      .sort();
-    assert.deepEqual(projectPeriods, ['1:20-2:15', '2:15-3:10', '3:15-4:10']);
+    const projectSlot = slots.find(slot =>
+      slot.dataset.day === day && slot.value === 'Project Stage-II');
+    assert.ok(projectSlot, `Project Stage-II should be scheduled on ${branch} ${day}`);
+    assert.equal(projectSlot.dataset.period, '1:20-2:15');
+    assert.equal(projectSlot.cell.colSpan, 3);
+    for (const period of ['2:15-3:10', '3:15-4:10']) {
+      const mergedSlot = slots.find(slot => slot.dataset.day === day && slot.dataset.period === period);
+      assert.equal(mergedSlot.value, '');
+      assert.equal(mergedSlot.cell.style.display, 'none');
+    }
   }
   for (const day of days) {
     for (const periodIndex of periodOrder.map((_, index) => index)) {
@@ -357,11 +454,7 @@ for (const branch of ['IT', 'AIML']) {
     }
   }
 
-  const blockedSlots = days.flatMap(day => periodOrder.map(period => ({
-    value: '',
-    dataset: { day, period },
-    cell: { style: { display: 'table-cell' }, colSpan: 1 }
-  })));
+  const blockedSlots = days.flatMap(day => periodOrder.map(period => makeScheduleSlot(day, period)));
   const blockedOccupancy = new Map();
   generatorContext.getFacultyDayOccupancy(blockedOccupancy, 'faculty-3', 'MON').add(3);
   const blockedResult = generatorContext.generate({ ...context, slots: blockedSlots }, assignments, blockedOccupancy, null);
