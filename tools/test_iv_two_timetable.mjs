@@ -184,7 +184,7 @@ const expectedTargets = {
   'Library': 1,
   'Sports': 1
 };
-const periodOrder = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
+const periodOrder = ['9:30-10:30', '10:30-11:30', '11:40-12:40', '1:20-2:15', '2:15-3:10', '3:15-4:10'];
 const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 const generatorStubs = `
@@ -345,9 +345,9 @@ for (const branch of ['IT', 'AIML']) {
   for (const day of days) {
     const projectPeriods = slots
       .filter(slot => slot.dataset.day === day && slot.value === 'Project Stage-II')
-      .map(slot => periodOrder.indexOf(slot.dataset.period))
+      .map(slot => slot.dataset.period)
       .sort();
-    assert.deepEqual(projectPeriods, [3, 4, 5]);
+    assert.deepEqual(projectPeriods, ['1:20-2:15', '2:15-3:10', '3:15-4:10']);
   }
   for (const day of days) {
     for (const periodIndex of periodOrder.map((_, index) => index)) {
@@ -480,11 +480,11 @@ const sourceSlots = days.flatMap(day => periodOrder.map(period => ({
 function findSlot(slots, day, period) {
   return slots.find(slot => slot.dataset.day === day && slot.dataset.period === period);
 }
-findSlot(sourceSlots, 'TUE', 'P4').value = 'Theory A';
-findSlot(sourceSlots, 'THU', 'P2').value = 'Theory B';
-findSlot(sourceSlots, 'FRI', 'P4').value = 'Lab C';
-findSlot(sourceSlots, 'FRI', 'P4').cell.colSpan = 2;
-findSlot(sourceSlots, 'FRI', 'P5').cell.style.display = 'none';
+findSlot(sourceSlots, 'TUE', '1:20-2:15').value = 'Theory A';
+findSlot(sourceSlots, 'THU', '10:30-11:30').value = 'Theory B';
+findSlot(sourceSlots, 'FRI', '1:20-2:15').value = 'Lab C';
+findSlot(sourceSlots, 'FRI', '1:20-2:15').cell.colSpan = 2;
+findSlot(sourceSlots, 'FRI', '2:15-3:10').cell.style.display = 'none';
 
 const hoursField = { id: 'individualTotalHours', value: '', getAttribute() { return null; } };
 const facultyField = { id: 'individualFacultyName', value: '', getAttribute() { return null; } };
@@ -524,11 +524,11 @@ vm.runInContext(
 individualContext.setActiveCard(individualCard);
 const copiedHours = individualContext.render([], [{ label: 'III-II IT', slots: sourceSlots }]);
 assert.equal(copiedHours, 4);
-assert.equal(findSlot(individualSlots, 'TUE', 'P4').value, 'III-II IT - Theory A');
-assert.equal(findSlot(individualSlots, 'THU', 'P2').value, 'III-II IT - Theory B');
-assert.equal(findSlot(individualSlots, 'FRI', 'P4').value, 'III-II IT - Lab C');
-assert.equal(findSlot(individualSlots, 'FRI', 'P4').cell.colSpan, 2);
-assert.equal(findSlot(individualSlots, 'MON', 'P1').value, '');
+assert.equal(findSlot(individualSlots, 'TUE', '1:20-2:15').value, 'III-II IT - Theory A');
+assert.equal(findSlot(individualSlots, 'THU', '10:30-11:30').value, 'III-II IT - Theory B');
+assert.equal(findSlot(individualSlots, 'FRI', '1:20-2:15').value, 'III-II IT - Lab C');
+assert.equal(findSlot(individualSlots, 'FRI', '1:20-2:15').cell.colSpan, 2);
+assert.equal(findSlot(individualSlots, 'MON', '9:30-10:30').value, '');
 
 const fillerStubs = `
 const periodOrder = ${JSON.stringify(periodOrder)};
@@ -574,7 +574,7 @@ vm.runInContext(
   fillerContext
 );
 const fillerSlots = makeClassSlots();
-findSlot(fillerSlots, 'MON', 'P1').value = 'Algorithms';
+findSlot(fillerSlots, 'MON', '9:30-10:30').value = 'Algorithms';
 fillerContext.setAssignments([{
   subjectName: 'Algorithms',
   displayName: 'Algorithms',
@@ -585,11 +585,11 @@ fillerContext.setAssignments([{
 }]);
 const filledTheoryHours = fillerContext.fill({ regulation: 'R22', year: '3', semester: '1', slots: fillerSlots }, []);
 assert.equal(filledTheoryHours, 1);
-assert.equal(findSlot(fillerSlots, 'MON', 'P2').value, '');
-assert.equal(findSlot(fillerSlots, 'TUE', 'P1').value, 'Algorithms');
+assert.equal(findSlot(fillerSlots, 'MON', '10:30-11:30').value, '');
+assert.equal(findSlot(fillerSlots, 'TUE', '9:30-10:30').value, 'Algorithms');
 
 const projectFillSlots = makeClassSlots();
-findSlot(projectFillSlots, 'MON', 'P4').value = 'Project Stage-II';
+findSlot(projectFillSlots, 'MON', '1:20-2:15').value = 'Project Stage-II';
 fillerContext.setAssignments([{
   subjectName: 'Project Stage-II',
   displayName: 'Project Stage-II',

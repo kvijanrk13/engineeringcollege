@@ -11464,14 +11464,18 @@ const savedSelections = getTimeTableSelections();
                 }
             }
             function placeProjectStageTwoEveryDay(assignment) {
-                const startPeriod = 3;
-                const duration = 3;
-                if (days.length !== 6 || periodOrder.length < startPeriod + duration) {
+                const projectPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+                const startPeriod = periodOrder.indexOf(projectPeriods[0]);
+                const duration = projectPeriods.length;
+                if (days.length !== 6 || startPeriod < 0 ||
+                    projectPeriods.some(function (period, offset) {
+                        return periodOrder[startPeriod + offset] !== period;
+                    })) {
                     return false;
                 }
                 const dailySlots = days.map(function (day) {
-                    return Array.from({ length: duration }, function (_, offset) {
-                        return getClassSlot(day, periodOrder[startPeriod + offset], context.slots);
+                    return projectPeriods.map(function (period) {
+                        return getClassSlot(day, period, context.slots);
                     });
                 });
                 if (dailySlots.some(function (slots, index) {
