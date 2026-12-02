@@ -3732,6 +3732,15 @@ Exam Branch
                         contextHasOtherLabOnDay(context, targetDay, ignoredSlots)) {
                         return false;
                     }
+                    if (!canMoveSubjectToClassSlotWithPreferredSpacing(
+                        context.slots,
+                        candidate,
+                        conflictingEntry.comparableValue,
+                        duration,
+                        ignoredSlots
+                    )) {
+                        return false;
+                    }
 
                     const otherEntries = entries.filter(function (e) {
                         return e.facultyKey === conflictingEntry.facultyKey && e !== conflictingEntry;
@@ -4041,11 +4050,22 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                  });
              }
 
-              function findBlankTarget(day, assignment, strictSpacing) {
+              function findBlankTarget(day, assignment) {
                   if (!assignment) {
                       return null;
                   }
+                  if (isR22FourTwoContext(context) &&
+                      isProjectStageTwoSubject(assignment.displayName || assignment.subjectName)) {
+                      return null;
+                  }
                   if (assignment.isLab && labDaysUsed.has(day)) {
+                      return null;
+                  }
+                  const assignmentKey = normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName);
+                  if ((context.slots || []).some(function (slot) {
+                      return slot.dataset.day === day && isVisibleFilledClassSlot(slot) &&
+                          normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) === assignmentKey;
+                  })) {
                       return null;
                   }
                   const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
@@ -4069,9 +4089,6 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                          return false;
                      }
                      if (hasLabRoomPeriodConflict(freshLabRoomMap, assignment, day, periodIndex, duration)) {
-                         return false;
-                     }
-                     if (strictSpacing && !assignment.isActivity && contextHasAssignmentOnDay(context, assignment, day)) {
                          return false;
                      }
                      return true;
@@ -4104,33 +4121,31 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                  return true;
              }
 
-             [true, false].forEach(function (strictSpacing) {
-                 let guard = 0;
-                 let placed = true;
-                 while (placed && guard < 100) {
-                     guard += 1;
-                     placed = false;
-                     refreshPlacedHours();
-                      assignments.some(function (assignment, assignmentIndex) {
-                          if (!assignment) {
-                              return false;
-                          }
-                          const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
-                          if (assignment.placedHours + duration > assignment.targetHours) {
-                              return false;
-                          }
-                         return days.some(function (day, dayOffset) {
-                             const targetDay = days[(assignmentIndex + dayOffset) % days.length];
-                             const targetSlot = findBlankTarget(targetDay, assignment, strictSpacing);
-                             if (!targetSlot) {
-                                 return false;
-                             }
-                             placed = placeAssignmentInSlot(assignment, targetSlot);
-                             return placed;
-                         });
+             let guard = 0;
+             let placed = true;
+             while (placed && guard < 100) {
+                 guard += 1;
+                 placed = false;
+                 refreshPlacedHours();
+                 shuffleTimetableValues(assignments).some(function (assignment, assignmentIndex) {
+                     if (!assignment) {
+                         return false;
+                     }
+                     const duration = assignment.isLab ? 2 : ((assignment.subjectName || '').toUpperCase() === 'SPORTS' && getSportsDurationForContext(context) === 2 ? 2 : 1);
+                     if (assignment.placedHours + duration > assignment.targetHours) {
+                         return false;
+                     }
+                     return days.some(function (day, dayOffset) {
+                         const targetDay = days[(assignmentIndex + dayOffset) % days.length];
+                         const targetSlot = findBlankTarget(targetDay, assignment);
+                         if (!targetSlot) {
+                             return false;
+                         }
+                         placed = placeAssignmentInSlot(assignment, targetSlot);
+                         return placed;
                      });
-                 }
-             });
+                 });
+             }
 
              return filledCount;
          }
@@ -12459,11 +12474,21 @@ const savedSelections = getTimeTableSelections();
                             slot.value = '';
                         });
                         const individualSlots = getIndividualTimeTableSlots(cards[0]);
-                        primarySlots.forEach(function (classSlot, index) {
-                            if (index < individualSlots.length) {
-                                const subjectName = (classSlot.value || '').trim();
-                                const displayValue = subjectName ? (primaryContext.label ? primaryContext.label + ' - ' : '') + subjectName : '';
-                                individualSlots[index].value = displayValue;
+                        primarySlots.forEach(function (classSlot) {
+                            const individualSlot = individualSlots.find(function (slot) {
+                                return slot.dataset.day === classSlot.dataset.day &&
+                                    slot.dataset.period === classSlot.dataset.period;
+                            });
+                            if (!individualSlot) {
+                                return;
+                            }
+                            const subjectName = (classSlot.value || '').trim();
+                            const displayValue = subjectName ? (primaryContext.label ? primaryContext.label + ' - ' : '') + subjectName : '';
+                            const classCell = getTimeTableSlotCell(classSlot);
+                            if (classCell && classCell.colSpan > 1 && mergeIndividualSlotWithNextPeriod(individualSlot, displayValue)) {
+                                totalFilledHours += classCell.colSpan;
+                            } else {
+                                individualSlot.value = displayValue;
                                 totalFilledHours += 1;
                             }
                         });

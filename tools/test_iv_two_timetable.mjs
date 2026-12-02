@@ -78,7 +78,24 @@ function mergeSlotWithNextPeriod(slot, label) {
   next.cell.style.display = 'none';
   return true;
 }
-function hasLabRoomPeriodConflict() { return false; }
+function getLabRoomDayOccupancy(map, room, day) {
+  const key = String(room || '').toUpperCase();
+  if (!map.has(key)) map.set(key, new Map());
+  const days = map.get(key);
+  if (!days.has(day)) days.set(day, new Set());
+  return days.get(day);
+}
+function hasLabRoomPeriodConflict(map, assignment, day, start, duration) {
+  if (!map || !assignment.isLab) return false;
+  const used = getLabRoomDayOccupancy(map, assignment.labRoomNumber || 'UNASSIGNED', day);
+  for (let offset = 0; offset < duration; offset += 1) if (used.has(start + offset)) return true;
+  return false;
+}
+function reserveLabRoomPeriods(map, assignment, day, start, duration) {
+  if (!map || !assignment.isLab) return;
+  const used = getLabRoomDayOccupancy(map, assignment.labRoomNumber || 'UNASSIGNED', day);
+  for (let offset = 0; offset < duration; offset += 1) used.add(start + offset);
+}
 function getFacultyDayOccupancy(map, faculty, day) {
   if (!map.has(faculty)) map.set(faculty, new Map());
   const facultyDays = map.get(faculty);
@@ -218,4 +235,186 @@ for (const branch of ['IT', 'AIML']) {
   }
 }
 
-console.log('IV-II, II-II, and III-II IT/AIML schedules passed load and clash checks.');
+function makeClassSlots() {
+  return days.flatMap(day => periodOrder.map(period => ({
+    value: '',
+    dataset: { day, period },
+    cell: { style: { display: '' }, colSpan: 1 },
+    closest() { return this.cell; }
+  })));
+}
+
+function assertLabEntriesDoNotOverlap(firstSlots, firstLabel, secondSlots, secondLabel) {
+  const first = firstSlots.find(slot => slot.value === firstLabel);
+  const second = secondSlots.find(slot => slot.value === secondLabel);
+  assert.ok(first && second, 'Both lab assignments should be placed');
+  if (first.dataset.day === second.dataset.day) {
+    const firstStart = periodOrder.indexOf(first.dataset.period);
+    const secondStart = periodOrder.indexOf(second.dataset.period);
+    assert.ok(firstStart + 1 < secondStart || secondStart + 1 < firstStart, 'Lab periods must not overlap');
+  }
+}
+
+for (const conflictType of ['room', 'faculty']) {
+  const sharedFaculty = conflictType === 'faculty';
+  const sharedRoom = conflictType === 'room';
+  const facultyOccupancy = new Map();
+  const labRoomOccupancy = new Map();
+  const labContexts = [
+    { year: '2', semester: '2', regulation: 'R25', branch: 'IT' },
+    { year: '2', semester: '2', regulation: 'R25', branch: 'IT' }
+  ];
+  const labSchedules = [
+    { subjectName: 'Lab A', displayName: 'Lab A', facultyKey: sharedFaculty ? 'shared-faculty' : 'faculty-a', labRoomNumber: sharedRoom ? 'LAB-1' : 'LAB-A', targetHours: 2, isLab: true, isActivity: false },
+    { subjectName: 'Lab B', displayName: 'Lab B', facultyKey: sharedFaculty ? 'shared-faculty' : 'faculty-b', labRoomNumber: sharedRoom ? 'LAB-1' : 'LAB-B', targetHours: 2, isLab: true, isActivity: false }
+  ];
+  const contextSlots = labContexts.map(() => makeClassSlots());
+  for (let index = 0; index < labContexts.length; index += 1) {
+    generatorContext.setActiveSlots(contextSlots[index]);
+    const result = generatorContext.generate(
+      { ...labContexts[index], slots: contextSlots[index] },
+      [labSchedules[index]],
+      facultyOccupancy,
+      labRoomOccupancy
+    );
+    assert.equal(result.totalHours, 2);
+  }
+  assertLabEntriesDoNotOverlap(contextSlots[0], 'Lab A', contextSlots[1], 'Lab B');
+}
+
+const individualSlots = days.flatMap(day => periodOrder.map(period => ({
+  value: '',
+  dataset: { day, period },
+  cell: { style: { display: '' }, colSpan: 1 }
+})));
+const sourceSlots = days.flatMap(day => periodOrder.map(period => ({
+  value: '',
+  dataset: { day, period },
+  cell: { style: { display: '' }, colSpan: 1 }
+})));
+function findSlot(slots, day, period) {
+  return slots.find(slot => slot.dataset.day === day && slot.dataset.period === period);
+}
+findSlot(sourceSlots, 'TUE', 'P4').value = 'Theory A';
+findSlot(sourceSlots, 'THU', 'P2').value = 'Theory B';
+findSlot(sourceSlots, 'FRI', 'P4').value = 'Lab C';
+findSlot(sourceSlots, 'FRI', 'P4').cell.colSpan = 2;
+findSlot(sourceSlots, 'FRI', 'P5').cell.style.display = 'none';
+
+const hoursField = { id: 'individualTotalHours', value: '', getAttribute() { return null; } };
+const facultyField = { id: 'individualFacultyName', value: '', getAttribute() { return null; } };
+const cardTitle = { textContent: '' };
+const individualCard = {
+  slots: individualSlots,
+  querySelector() { return cardTitle; }
+};
+const individualStubs = `
+let activeCard;
+function buildIndividualFacultySchedules() { return []; }
+function ensureIndividualTimeTableCardCount() { return [activeCard]; }
+function getIndividualTimeTableSlots(card) { return card.slots; }
+function getIndividualTimeTableMetaFields() { return [hoursField, facultyField]; }
+function getTimeTableSlotCell(slot) { return slot.cell; }
+function resetIndividualTimeTableMerges() {}
+function generateIndividualTimeTableSlots() {}
+function mergeIndividualSlotWithNextPeriod(slot, value) {
+  const index = periodOrder.indexOf(slot.dataset.period);
+  const next = activeCard.slots.find(candidate =>
+    candidate.dataset.day === slot.dataset.day && candidate.dataset.period === periodOrder[index + 1]);
+  if (!next) return false;
+  slot.value = value;
+  slot.cell.colSpan = 2;
+  next.cell.style.display = 'none';
+  return true;
+}
+function setActiveCard(card) { activeCard = card; }
+`;
+const individualContext = vm.createContext({ hoursField, facultyField });
+vm.runInContext(
+  `const periodOrder = ${JSON.stringify(periodOrder)};` + individualStubs +
+  extractFunction('renderIndividualFacultyTimeTables') +
+  '\nglobalThis.setActiveCard = setActiveCard; globalThis.render = renderIndividualFacultyTimeTables;',
+  individualContext
+);
+individualContext.setActiveCard(individualCard);
+const copiedHours = individualContext.render([], [{ label: 'III-II IT', slots: sourceSlots }]);
+assert.equal(copiedHours, 4);
+assert.equal(findSlot(individualSlots, 'TUE', 'P4').value, 'III-II IT - Theory A');
+assert.equal(findSlot(individualSlots, 'THU', 'P2').value, 'III-II IT - Theory B');
+assert.equal(findSlot(individualSlots, 'FRI', 'P4').value, 'III-II IT - Lab C');
+assert.equal(findSlot(individualSlots, 'FRI', 'P4').cell.colSpan, 2);
+assert.equal(findSlot(individualSlots, 'MON', 'P1').value, '');
+
+const fillerStubs = `
+const periodOrder = ${JSON.stringify(periodOrder)};
+let activeAssignments = [];
+function setAssignments(value) { activeAssignments = value; }
+function buildClassAssignments() { return activeAssignments; }
+function normalizeClassValue(value) { return String(value || '').trim().toUpperCase(); }
+function normalizeSubjectNameForSchedule(value) { return String(value || '').trim().toUpperCase(); }
+function isR22FourTwoContext(context) { return context.regulation === 'R22' && context.year === '4' && context.semester === '2'; }
+function isProjectStageTwoSubject(value) { return /\\bproject\\s*stage\\s*[-–]?\\s*(?:ii|2)\\b/i.test(value || ''); }
+function shuffleTimetableValues(values) { return values.slice(); }
+function createFacultyOccupancyMap() { return new Map(); }
+function createLabRoomOccupancyMap() { return new Map(); }
+function createSubjectPeriodUsageMap() { return new Map(); }
+function getTimeTableSlotCell(slot) { return slot.cell; }
+function isVisibleFilledClassSlot(slot) { return slot.cell.style.display !== 'none' && Boolean(slot.value.trim()); }
+function getComparableSubjectValue(value) { return value; }
+function findClassAssignmentByLabel(assignments, value) {
+  const key = normalizeSubjectNameForSchedule(value);
+  return assignments.find(assignment => normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName) === key) || null;
+}
+function getSlotPeriodIndex(slot) { return periodOrder.indexOf(slot.dataset.period); }
+function getClassSlot(day, period, slots) { return slots.find(slot => slot.dataset.day === day && slot.dataset.period === period) || null; }
+function getSportsDurationForContext() { return 1; }
+function getAssignmentSlotDisplayName(assignment) { return assignment.displayName || assignment.subjectName; }
+function reserveSubjectPeriods() {}
+function reserveLabRoomPeriods() {}
+function reserveFacultyPeriods() {}
+function hasFacultyConflict() { return false; }
+function hasLabRoomPeriodConflict() { return false; }
+function getStandardLabRoomNumber() { return ''; }
+function countClassAssignmentHours(context, assignment) {
+  const key = normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName);
+  return context.slots.reduce((total, slot) => {
+    if (!isVisibleFilledClassSlot(slot) || normalizeSubjectNameForSchedule(slot.value) !== key) return total;
+    return total + (slot.cell.colSpan > 1 ? slot.cell.colSpan : 1);
+  }, 0);
+}
+`;
+const fillerContext = vm.createContext({});
+vm.runInContext(
+  fillerStubs + extractFunction('fillClassBlankSlots') + '\nglobalThis.setAssignments = setAssignments; globalThis.fill = fillClassBlankSlots;',
+  fillerContext
+);
+const fillerSlots = makeClassSlots();
+findSlot(fillerSlots, 'MON', 'P1').value = 'Algorithms';
+fillerContext.setAssignments([{
+  subjectName: 'Algorithms',
+  displayName: 'Algorithms',
+  targetHours: 2,
+  isLab: false,
+  isActivity: false,
+  facultyKey: ''
+}]);
+const filledTheoryHours = fillerContext.fill({ regulation: 'R22', year: '3', semester: '1', slots: fillerSlots }, []);
+assert.equal(filledTheoryHours, 1);
+assert.equal(findSlot(fillerSlots, 'MON', 'P2').value, '');
+assert.equal(findSlot(fillerSlots, 'TUE', 'P1').value, 'Algorithms');
+
+const projectFillSlots = makeClassSlots();
+findSlot(projectFillSlots, 'MON', 'P4').value = 'Project Stage-II';
+fillerContext.setAssignments([{
+  subjectName: 'Project Stage-II',
+  displayName: 'Project Stage-II',
+  targetHours: 18,
+  isLab: false,
+  isActivity: true,
+  facultyKey: ''
+}]);
+const filledProjectHours = fillerContext.fill({ regulation: 'R22', year: '4', semester: '2', slots: projectFillSlots }, []);
+assert.equal(filledProjectHours, 0);
+assert.equal(projectFillSlots.filter(slot => slot.value === 'Project Stage-II').length, 1);
+
+console.log('IV-II, II-II, and III-II loads/clashes pass; individual fallback and blank fills preserve spacing.');
