@@ -198,8 +198,8 @@ else:
 CONTENT_SECURITY_POLICY = {
     'DIRECTIVES': {
         'default-src': ["'self'"],
-        'script-src': ["'self'", 'https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com', 'https://cdn.jsdelivr.net', 'https://code.jquery.com', 'https://cdnjs.cloudflare.com'],
-        'style-src': ["'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'],
+        'script-src': ["'self'", "'unsafe-inline'", 'https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com', 'https://cdn.jsdelivr.net', 'https://code.jquery.com', 'https://cdnjs.cloudflare.com'],
+        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'],
         'img-src': ["'self'", 'data:', 'https:', 'https://res.cloudinary.com', 'https://anurag.ac.in'],
         'font-src': ["'self'", 'https://fonts.gstatic.com', 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com', 'data:'],
         'connect-src': ["'self'", 'https://api.cloudinary.com', 'https://res.cloudinary.com', 'https://oauth2.googleapis.com', 'https://www.googleapis.com'],
