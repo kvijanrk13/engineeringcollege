@@ -16,6 +16,32 @@ function extractFunction(name) {
   return script.slice(start, end < 0 ? undefined : end);
 }
 
+const subjectLabelContext = vm.createContext({});
+vm.runInContext(`
+function normalizeClassValue(value) { return String(value || '').trim().toUpperCase(); }
+function normalizeSubjectNameForSchedule(value) { return String(value || '').trim().toUpperCase(); }
+function isProjectStageTwoSubject(value) { return /\\bproject\\s*stage\\s*[-–]?\\s*(?:ii|2)\\b/i.test(value || ''); }
+function uniqueSubjectNames(values) { return [...new Set(values.filter(Boolean))]; }
+function buildSubjectAcronym() { return 'ACRONYM'; }
+` +
+  extractFunction('isLaboratorySubject') +
+  extractFunction('getScheduleLabelsForSubjectName') +
+  extractFunction('getShortSubjectLabel') +
+  extractFunction('getSubjectShortDisplayName') +
+  extractFunction('getSubjectDisplayLabel') +
+  '\nglobalThis.isLab = isLaboratorySubject; globalThis.labels = getScheduleLabelsForSubjectName; globalThis.shortLabel = getShortSubjectLabel; globalThis.displayName = getSubjectShortDisplayName; globalThis.displayLabel = getSubjectDisplayLabel;',
+  subjectLabelContext
+);
+const bigDataSparkSubject = 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE (BIG DATASPARK)';
+assert.equal(subjectLabelContext.displayName('CS606PW', bigDataSparkSubject), bigDataSparkSubject);
+assert.equal(subjectLabelContext.displayLabel('CS606PW', bigDataSparkSubject), `CS606PW - ${bigDataSparkSubject}`);
+assert.equal(subjectLabelContext.shortLabel(bigDataSparkSubject), 'Big Data-Spark');
+assert.equal(subjectLabelContext.isLab(bigDataSparkSubject), false);
+assert.ok(!subjectLabelContext.labels(bigDataSparkSubject).includes('Flutter Lab'));
+const flutterSdcSubject = 'SKILL DEVELOPMENT COURSE (UI DESIGN FLUTTER)';
+assert.equal(subjectLabelContext.shortLabel(flutterSdcSubject), 'Flutter Lab');
+assert.equal(subjectLabelContext.isLab(flutterSdcSubject), true);
+
 const builderStubs = `
 function normalizeSubjectNameForSchedule(value) { return String(value || '').trim().toUpperCase(); }
 function normalizeSubjectSelections(value) { return value || []; }
@@ -417,4 +443,4 @@ const filledProjectHours = fillerContext.fill({ regulation: 'R22', year: '4', se
 assert.equal(filledProjectHours, 0);
 assert.equal(projectFillSlots.filter(slot => slot.value === 'Project Stage-II').length, 1);
 
-console.log('IV-II, II-II, and III-II loads/clashes pass; individual fallback and blank fills preserve spacing.');
+console.log('Subject labels, timetable loads/clashes, individual fallback, and blank-fill spacing pass.');

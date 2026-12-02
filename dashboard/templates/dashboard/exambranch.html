@@ -2966,7 +2966,11 @@ Exam Branch
         }
 
         function getSubjectShortDisplayName(subjectCode, subjectName) {
-            if (normalizeClassValue(subjectCode || '') === '2505305') {
+            const normalizedCode = normalizeClassValue(subjectCode || '');
+            if (normalizedCode === 'CS606PW') {
+                return subjectName || 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE (BIG DATASPARK)';
+            }
+            if (normalizedCode === '2505305') {
                 return 'OOPJ';
             }
             return getShortSubjectLabel(subjectName || '') || subjectName || '-';
@@ -8758,6 +8762,9 @@ const savedSelections = getTimeTableSelections();
         }
 
         function isLaboratorySubject(subjectName) {
+            if (/\bBIG\s*DATA\s*[-–]?\s*SPARK\b/i.test(subjectName || '')) {
+                return false;
+            }
             return /\b(lab|laboratory)\b/i.test(subjectName || '') ||
                 /\bes\s*lab\b|\bdm\s*lab\b|\bcd\s*lab\b|flutter\s*lab|\bsdc\s*lab\b/i.test(subjectName || '') ||
                 /skill development course|ui design flutter|project\s*stage\s*[-–]?\s*i\b|project\s*stage\s*1\b/i.test(subjectName || '') ||
@@ -12115,6 +12122,11 @@ const savedSelections = getTimeTableSelections();
             const normalized = normalizeSubjectNameForSchedule(subjectName);
             const labels = [subjectName];
 
+            if (/\bBIG\s*DATA\s*[-–]?\s*SPARK\b/.test(normalized)) {
+                labels.push('Big Data-Spark');
+                return uniqueSubjectNames(labels);
+            }
+
             if ((normalized.includes('NATURAL LANGUAGE PROCESSING') || /\bNLP\b/.test(normalized)) &&
                 /\bLAB(?:ORATORY)?\b/.test(normalized)) {
                 labels.push('NLP Lab');
@@ -12205,8 +12217,7 @@ const savedSelections = getTimeTableSelections();
                 (normalized.includes('NODE JS') || normalized.includes('REACT JS') || normalized.includes('DJANGO'))) {
                 labels.push('NODE JS Lab');
             }
-            if ((normalized.includes('SKILL DEVELOPMENT COURSE') && !normalized.includes('DATA VISUALIZATION') && !normalized.includes('POWER BI') && !normalized.includes('POWERBI') && !normalized.includes('NODE JS') && !normalized.includes('REACT JS') && !normalized.includes('DJANGO')) ||
-                normalized.includes('UI DESIGN FLUTTER')) {
+            if (normalized.includes('UI DESIGN FLUTTER')) {
                 labels.push('Flutter Lab');
             }
             if (normalized.includes('PROJECT STAGE') && (normalized.includes(' I') || normalized.includes(' 1') || normalized.includes('-I') || normalized.includes('-1'))) {
