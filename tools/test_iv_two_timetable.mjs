@@ -27,21 +27,25 @@ function buildSubjectAcronym() { return 'ACRONYM'; }
   extractFunction('isLaboratorySubject') +
   extractFunction('getScheduleLabelsForSubjectName') +
   extractFunction('getShortSubjectLabel') +
+  extractFunction('getCanonicalSubjectSelectionName') +
   extractFunction('getSubjectShortDisplayName') +
   extractFunction('getSubjectDisplayLabel') +
   extractFunction('getFacultySubjectSelectionLabel') +
   '\nglobalThis.isLab = isLaboratorySubject; globalThis.labels = getScheduleLabelsForSubjectName; globalThis.shortLabel = getShortSubjectLabel; globalThis.displayName = getSubjectShortDisplayName; globalThis.displayLabel = getSubjectDisplayLabel; globalThis.facultySelectionLabel = getFacultySubjectSelectionLabel;',
   subjectLabelContext
 );
-const bigDataSparkSubject = 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE (BIG DATASPARK)';
-assert.equal(subjectLabelContext.displayName('CS606PW', bigDataSparkSubject), bigDataSparkSubject);
-assert.equal(subjectLabelContext.displayLabel('CS606PW', bigDataSparkSubject), `CS606PW - ${bigDataSparkSubject}`);
-assert.equal(subjectLabelContext.facultySelectionLabel('CS606PW', bigDataSparkSubject), `CS606PW - ${bigDataSparkSubject}`);
+const internshipSubject = 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE';
+const legacyInternshipSubject = `${internshipSubject} (BIG DATASPARK)`;
+assert.equal(subjectLabelContext.displayName('CS606PW', legacyInternshipSubject), internshipSubject);
+assert.equal(subjectLabelContext.displayLabel('CS606PW', legacyInternshipSubject), `CS606PW - ${internshipSubject}`);
+assert.equal(subjectLabelContext.facultySelectionLabel('CS606PW', legacyInternshipSubject), `CS606PW - ${internshipSubject}`);
 assert.equal(subjectLabelContext.facultySelectionLabel('CS501PC', 'DESIGN AND ANALYSIS OF ALGORITHMS'), 'CS501PC - DESIGN AND ANALYSIS OF ALGORITHMS');
 assert.equal(subjectLabelContext.facultySelectionLabel('', 'INTERNSHIP'), 'INTERNSHIP');
-assert.equal(subjectLabelContext.shortLabel(bigDataSparkSubject), 'Big Data-Spark');
-assert.equal(subjectLabelContext.isLab(bigDataSparkSubject), false);
-assert.ok(!subjectLabelContext.labels(bigDataSparkSubject).includes('Flutter Lab'));
+assert.equal(subjectLabelContext.shortLabel(internshipSubject), 'INTERNSHIP');
+assert.equal(subjectLabelContext.shortLabel(legacyInternshipSubject), 'INTERNSHIP');
+assert.equal(subjectLabelContext.isLab(internshipSubject), true);
+assert.ok(subjectLabelContext.labels(legacyInternshipSubject).includes('INTERNSHIP'));
+assert.ok(!subjectLabelContext.labels(legacyInternshipSubject).includes('Flutter Lab'));
 const flutterSdcSubject = 'SKILL DEVELOPMENT COURSE (UI DESIGN FLUTTER)';
 assert.equal(subjectLabelContext.shortLabel(flutterSdcSubject), 'Flutter Lab');
 assert.equal(subjectLabelContext.isLab(flutterSdcSubject), true);

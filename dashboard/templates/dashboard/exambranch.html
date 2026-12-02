@@ -2965,15 +2965,22 @@ Exam Branch
             return code + ' - ' + getSubjectShortDisplayName(subjectCode, subjectName);
         }
 
+        function getCanonicalSubjectSelectionName(subjectCode, subjectName) {
+            if (normalizeClassValue(subjectCode || '') === 'CS606PW') {
+                return 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE';
+            }
+            return subjectName || '-';
+        }
+
         function getFacultySubjectSelectionLabel(subjectCode, subjectName) {
-            const name = subjectName || '-';
+            const name = getCanonicalSubjectSelectionName(subjectCode, subjectName);
             return subjectCode ? subjectCode + ' - ' + name : name;
         }
 
         function getSubjectShortDisplayName(subjectCode, subjectName) {
             const normalizedCode = normalizeClassValue(subjectCode || '');
             if (normalizedCode === 'CS606PW') {
-                return subjectName || 'INDUSTRIAL ORIENTED MINI PROJECT/ INTERNSHIP/ SKILL DEVELOPMENT COURSE (BIG DATASPARK)';
+                return getCanonicalSubjectSelectionName(subjectCode, subjectName);
             }
             if (normalizedCode === '2505305') {
                 return 'OOPJ';
@@ -8767,9 +8774,6 @@ const savedSelections = getTimeTableSelections();
         }
 
         function isLaboratorySubject(subjectName) {
-            if (/\bBIG\s*DATA\s*[-–]?\s*SPARK\b/i.test(subjectName || '')) {
-                return false;
-            }
             return /\b(lab|laboratory)\b/i.test(subjectName || '') ||
                 /\bes\s*lab\b|\bdm\s*lab\b|\bcd\s*lab\b|flutter\s*lab|\bsdc\s*lab\b/i.test(subjectName || '') ||
                 /skill development course|ui design flutter|project\s*stage\s*[-–]?\s*i\b|project\s*stage\s*1\b/i.test(subjectName || '') ||
@@ -8796,6 +8800,14 @@ const savedSelections = getTimeTableSelections();
             const trimmedName = String(subjectName || '').trim();
             if (!trimmedName) {
                 return '';
+            }
+            const normalizedTrimmedName = normalizeSubjectNameForSchedule(trimmedName);
+            if (
+                normalizedTrimmedName.includes('INDUSTRIAL ORIENTED MINI PROJECT') &&
+                normalizedTrimmedName.includes('INTERNSHIP') &&
+                normalizedTrimmedName.includes('SKILL DEVELOPMENT COURSE')
+            ) {
+                return 'INTERNSHIP';
             }
             if (/^(SPORTS|LIBRARY|MENTORING)$/i.test(trimmedName)) {
                 return trimmedName.toUpperCase();
@@ -8858,7 +8870,6 @@ const savedSelections = getTimeTableSelections();
                 'PROFESSIONAL PRACTICE, LAW AND ETHICS': 'PPLE',
                 'PROFESSIONAL PRACTICE LAW AND ETHICS': 'PPLE'
             };
-            const normalizedTrimmedName = normalizeSubjectNameForSchedule(trimmedName);
             if (canonicalShortLabels[normalizedTrimmedName]) {
                 return canonicalShortLabels[normalizedTrimmedName];
             }
@@ -12127,8 +12138,12 @@ const savedSelections = getTimeTableSelections();
             const normalized = normalizeSubjectNameForSchedule(subjectName);
             const labels = [subjectName];
 
-            if (/\bBIG\s*DATA\s*[-–]?\s*SPARK\b/.test(normalized)) {
-                labels.push('Big Data-Spark');
+            if (
+                normalized.includes('INDUSTRIAL ORIENTED MINI PROJECT') &&
+                normalized.includes('INTERNSHIP') &&
+                normalized.includes('SKILL DEVELOPMENT COURSE')
+            ) {
+                labels.push('INTERNSHIP');
                 return uniqueSubjectNames(labels);
             }
 
