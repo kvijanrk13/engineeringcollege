@@ -9684,20 +9684,34 @@ const savedSelections = getTimeTableSelections();
                 const normalizedFacultyKey = normalizeSubjectNameForSchedule(facultyName).replace(/[^A-Z0-9]/g, '');
                 const person = String(selection.person || '');
                 const facultyKey = employeeCodeKey || normalizedFacultyKey || 'faculty-' + facultyMap.size;
-                const key = facultyKey + '|person:' + person;
+                let schedule = Array.from(facultyMap.values()).find(function (candidate) {
+                    return candidate.person === person &&
+                        ((employeeCodeKey && candidate.employeeCodeKeys.has(employeeCodeKey)) ||
+                            (normalizedFacultyKey && candidate.facultyNameKeys.has(normalizedFacultyKey) &&
+                                (!employeeCodeKey || !candidate.employeeCodeKeys.size)));
+                });
 
-                if (!facultyMap.has(key)) {
+                if (!schedule) {
+                    const key = facultyKey + '|person:' + person;
                     facultyMap.set(key, {
                         facultyName: facultyName,
                         employeeCode: employeeCode,
                         person: person,
+                        facultyNameKeys: new Set(),
+                        employeeCodeKeys: new Set(),
                         subjects: [],
                         subjectLabels: [],
                         selections: []
                     });
+                    schedule = facultyMap.get(key);
                 }
 
-                const schedule = facultyMap.get(key);
+                if (normalizedFacultyKey) {
+                    schedule.facultyNameKeys.add(normalizedFacultyKey);
+                }
+                if (employeeCodeKey) {
+                    schedule.employeeCodeKeys.add(employeeCodeKey);
+                }
                 if (facultyName && !schedule.facultyName) {
                     schedule.facultyName = facultyName;
                 }
