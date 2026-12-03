@@ -2288,7 +2288,15 @@ Exam Branch
                                     {% for day in timetable_days %}
                                     <tr>
                                         <td>{{ day }}</td>
-                                        {% if empty_timetable.year_sem == '4-2' and empty_timetable.branch == 'IT' %}
+                                        {% if empty_timetable.year_sem == '3-2' and empty_timetable.branch == 'AIML' and empty_timetable.section in 'AB' %}
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="9:30-10:30"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="10:30-11:30"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="11:40-12:40"></textarea></td>
+                                        <td class="break-slot">Break</td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10"></textarea></td>
+                                        {% elif empty_timetable.year_sem == '4-2' and empty_timetable.branch == 'IT' %}
                                         {# R22 IV-II IT Timetable - Pre-filled #}
                                         {% if day == 'MON' %}
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="9:30-10:30">DEEP LEARNING</textarea></td>
@@ -2593,6 +2601,8 @@ Exam Branch
         const timeTablePersonStorageKey = 'examBranchActiveTimeTablePerson';
         const subjectSelectionStorageKey = 'examBranchFacultySubjectSelection';
         const labTimeTablePurgeFlag = 'examBranchLabTimeTablePurgeV1';
+        const aiMlSectionResetFlag = 'examBranchR22ThreeTwoAIMLResetV1';
+        let aiMlSectionResetPending = false;
         let activeTimeTablePerson = '';
 
         function getTimeTableStorageKey(person) {
@@ -2603,6 +2613,40 @@ Exam Branch
 
         function getActiveTimeTableStorageKey() {
             return getTimeTableStorageKey(activeTimeTablePerson);
+        }
+
+        // Clear only the R22 III-II CSE (AI&ML) A/B schedules once in each browser.
+        // Schedule entries are stored under the main timetable key in localStorage.
+        if (!localStorage.getItem(aiMlSectionResetFlag)) {
+            ['', '1', '2'].forEach(function (person) {
+                const key = getTimeTableStorageKey(person);
+                const saved = localStorage.getItem(key);
+                if (!saved) return;
+                try {
+                    const payload = JSON.parse(saved);
+                    const cleanSection = function (entry) {
+                        if (!entry) return true;
+                        const yearSem = String(entry.yearSem || entry.year_sem || '');
+                        const branch = String(entry.branch || '').toUpperCase();
+                        const section = String(entry.section || '').toUpperCase();
+                        return !(yearSem === '3-2' && branch === 'AIML' && ['A', 'B'].includes(section));
+                    };
+                    if (Array.isArray(payload.emptyTables)) {
+                        payload.emptyTables.forEach(function (table) {
+                            if (table && Array.isArray(table.slots)) {
+                                table.slots = table.slots.filter(cleanSection);
+                            }
+                        });
+                        payload.emptyTables = payload.emptyTables.filter(function (table) {
+                            return !(table && table.yearSem === '3-2' && table.branch === 'AIML' && ['A', 'B'].includes(table.section));
+                        });
+                    }
+                    localStorage.setItem(key, JSON.stringify(payload));
+                } catch (error) {
+                    console.warn('Could not clear saved R22 III-II AI&ML sections:', error);
+                }
+            });
+            aiMlSectionResetPending = true;
         }
 
         // Keep the one-time initial cleanup limited to legacy keys. Current saved
@@ -7549,6 +7593,14 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
 
             if (Object.prototype.hasOwnProperty.call(data, 'emptyTables')) {
                 const emptyTables = Array.isArray(data.emptyTables) ? data.emptyTables : [];
+                if (aiMlSectionResetPending) {
+                    ['A', 'B'].forEach(function (section) {
+                        const card = emptyTimeTableCards.find(function (candidate) {
+                            return candidate.dataset.yearSem === '3-2' && candidate.dataset.branch === 'AIML' && candidate.dataset.section === section;
+                        });
+                        if (card) getEmptyTimeTableSlots(card).forEach(function (slot) { slot.value = ''; });
+                    });
+                }
                 emptyTimeTableCards.forEach(function (card) {
                     const cardSlots = getEmptyTimeTableSlots(card);
                     const tableData = emptyTables.find(function (entry) {
@@ -7624,6 +7676,10 @@ const savedSelections = getTimeTableSelections();
 
         function saveTimeTableData() {
             const payload = getTimeTablePayload();
+            if (aiMlSectionResetPending) {
+                localStorage.setItem(aiMlSectionResetFlag, '1');
+                aiMlSectionResetPending = false;
+            }
             localStorage.setItem(getActiveTimeTableStorageKey(), JSON.stringify(payload));
             const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
             setStatus(timeTableStatus, 'Timetable' + personLabel + ' saved at ' + formatSavedTime(payload.savedAt), 'success');
@@ -8422,32 +8478,6 @@ const savedSelections = getTimeTableSelections();
             // Clear localStorage for this specific timetable
             const storageKey = 'examBranchTimeTableData' + (yearSem || '') + (branch || '') + (section || '');
             localStorage.removeItem(storageKey);
-            
-            // Also clear legacy keys
-            const legacyKeys = [
-                'examBranchTimeTableData',
-                'examBranchTimeTableDataNoSameHourRepeatsV2',
-                'examBranchTimeTableDataCompleteR22ThreeOneITV3',
-                'examBranchTimeTableDataCompleteR22ThreeOneITV4',
-                'examBranchTimeTableDataMainIndividualMatchV5',
-                'examBranchTimeTableDataR25FullLoadV6',
-                'examBranchTimeTableDataR25PowerBILoadV7',
-                'examBranchTimeTableDataAIMLOSLibraryV8',
-                'examBranchTimeTableDataActivitiesLastHourV9',
-                'examBranchTimeTableDataActivitiesLastHourV10',
-                'examBranchTimeTableDataSectionsProjectV11',
-                'examBranchTimeTableDataNoFourthYearProjectsV12',
-                'examBranchTimeTableDataAllowedContextsV13',
-                'examBranchTimeTableDataActivityPlacementV14',
-                'examBranchTimeTableDataNoLabClashesV15',
-                'examBranchTimeTableDataRequirementRepairV16',
-                'examBranchTimeTableDataRequiredLabsV17',
-                'examBranchTimeTableDataFixedLayoutsV18',
-                'examBranchTimeTableDataLoadSummaryV19',
-                'examBranchTimeTableDataPinnedFixedLayoutsV20',
-                'examBranchTimeTableDataR22DataMiningLabV22'
-            ];
-            legacyKeys.forEach(key => localStorage.removeItem(key));
             
             // Clear the UI for this specific timetable
             const card = document.querySelector(`[data-empty-timetable-card][data-year-sem="${yearSem}"][data-branch="${branch}"][data-section="${section}"]`);
@@ -10795,6 +10825,8 @@ const savedSelections = getTimeTableSelections();
         }
 
         function enforceR22ThreeTwoAIMLPlans(contexts, selections) {
+            // These sections are reset for fresh entry; never regenerate old values.
+            return 0;
             const courseSpecs = [
                 { key: 'krr', codes: ['AM601PC'], aliases: ['KNOWLEDGE REPRESENTATION AND REASONING', 'KRAR', 'KRR'], name: 'KNOWLEDGE REPRESENTATION AND REASONING', shortLabel: 'KRAR', type: 'theory' },
                 { key: 'dataAnalytics', codes: ['AM602PC'], aliases: ['DATA ANALYTICS', 'DA'], name: 'DATA ANALYTICS', shortLabel: 'DA', type: 'theory' },
@@ -14127,14 +14159,6 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
         const timeTableTabButton = document.getElementById('timetable-tab');
         if (timeTableTabButton) {
             timeTableTabButton.addEventListener('shown.bs.tab', function () {
-                const selections = getTimeTableSelections();
-                const classContexts = getClassTimeTableContexts(selections);
-                const fixedAIMLSectionPlan = enforceR22ThreeTwoAIMLPlans(classContexts, selections);
-                if (fixedAIMLSectionPlan) {
-                    syncIndividualTimeTablesWithMainTables(selections, classContexts);
-                    saveTimeTableData();
-                    setStatus(timeTableStatus, 'R22 III-II CSE (AI&ML) Section A and B timetables updated and saved with 36 hours each', 'success');
-                }
                 renderAllTimeTableLoadSummaries();
             });
         }
