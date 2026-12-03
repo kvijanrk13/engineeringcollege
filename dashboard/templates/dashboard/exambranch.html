@@ -7777,6 +7777,7 @@ const savedSelections = getTimeTableSelections();
                      );
                      prePopulateOccupancyMapsFromExistingData(facultyOccupancyMap, labRoomOccupancyMap);
                  });
+                 ensureSelectedTheorySubjectsVisible(selectedContextsNeedingRepair, getTimeTableSelections());
                  syncIndividualTimeTablesWithMainTables(getTimeTableSelections(), getAllSavedClassContexts());
                  saveTimeTableData();
              }
@@ -8944,6 +8945,7 @@ const savedSelections = getTimeTableSelections();
             repairAllClassLabRoomConflicts(classContexts, selections);
             repairAllFacultyConflicts(classContexts, selections);
             fillAllClassBlankSlots(classContexts, selections);
+            ensureSelectedTheorySubjectsVisible(classContexts, selections);
             repairAllTimetableResourceConflicts(classContexts, selections);
             syncIndividualTimeTablesWithMainTables(selections, classContexts);
             normalizeAllTimeTableSlotValues();
@@ -10667,6 +10669,38 @@ const savedSelections = getTimeTableSelections();
             return normalizeSubjectSelections(selections).filter(function (selection) {
                 return keys.has(getSelectionContextKey(selection));
             });
+        }
+
+        function ensureSelectedTheorySubjectsVisible(classContexts, selections) {
+            let added = 0;
+            const normalizedSelections = normalizeSubjectSelections(selections || getTimeTableSelections());
+            (classContexts || []).forEach(function (context) {
+                const assignments = buildClassAssignments(
+                    getSelectionsForClassContext(normalizedSelections, context), context
+                ).filter(function (assignment) {
+                    return !assignment.isLab && !assignment.isActivity;
+                });
+                assignments.forEach(function (assignment) {
+                    const alreadyDisplayed = (context.slots || []).some(function (slot) {
+                        return isVisibleFilledClassSlot(slot) && Boolean(
+                            findClassAssignmentByLabel([assignment], getComparableSubjectValue(slot.value))
+                        );
+                    });
+                    if (alreadyDisplayed) return;
+
+                    const target = (context.slots || []).find(function (slot) {
+                        const cell = getTimeTableSlotCell(slot);
+                        return cell && cell.style.display !== 'none' && !slot.value.trim();
+                    });
+                    if (!target) {
+                        console.warn('No open timetable period for selected subject', assignment.subjectName, context.label);
+                        return;
+                    }
+                    target.value = getAssignmentSlotDisplayName(assignment);
+                    added += 1;
+                });
+            });
+            return added;
         }
 
         function createFacultyOccupancyMap() {
@@ -13839,6 +13873,9 @@ const savedSelections = getTimeTableSelections();
                    const finalBlankFills = fillAllClassBlankSlots(classContexts, selections);
                    repairSummary.filledBlankSlots += finalBlankFills;
                    repairSummary.total += finalBlankFills;
+                   const restoredTheorySubjects = ensureSelectedTheorySubjectsVisible(classContexts, selections);
+                   repairSummary.filledBlankSlots += restoredTheorySubjects;
+                   repairSummary.total += restoredTheorySubjects;
                    const finalResourceRepairs = repairAllTimetableResourceConflicts(classContexts, selections);
                    repairSummary.labRoomConflicts += finalResourceRepairs.labRoom;
                    repairSummary.facultyConflicts += finalResourceRepairs.faculty;
@@ -14326,6 +14363,9 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
              const finalBlankFills = fillAllClassBlankSlots(classContexts, selections);
              repairSummary.filledBlankSlots += finalBlankFills;
              repairSummary.total += finalBlankFills;
+             const restoredTheorySubjects = ensureSelectedTheorySubjectsVisible(classContexts, selections);
+             repairSummary.filledBlankSlots += restoredTheorySubjects;
+             repairSummary.total += restoredTheorySubjects;
              const finalResourceRepairs = repairAllTimetableResourceConflicts(classContexts, selections);
              repairSummary.facultyConflicts += finalResourceRepairs.faculty;
              repairSummary.labRoomConflicts += finalResourceRepairs.labRoom;
