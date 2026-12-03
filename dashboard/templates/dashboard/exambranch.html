@@ -9288,13 +9288,38 @@ const savedSelections = getTimeTableSelections();
                     (contextSelections.length && !findClassAssignmentByLabel(assignments, slot.value));
             });
             const isAlreadyCorrect = projectDays.every(function (day) {
-                return periodOrder.every(function (period, index) {
-                    const slot = getClassSlot(day, period, context.slots);
-                    const expected = index === 0 && day !== 'SAT' ? seminarLabel : projectLabel;
+                // Seminar at period 0 on non-Saturday days
+                if (day !== 'SAT') {
+                    const seminarSlot = getClassSlot(day, periodOrder[0], context.slots);
+                    const seminarCell = getTimeTableSlotCell(seminarSlot);
+                    if (!seminarSlot || !seminarCell ||
+                        normalizeSubjectNameForSchedule(getComparableSubjectValue(seminarSlot.value)) !==
+                        normalizeSubjectNameForSchedule(seminarLabel) ||
+                        seminarCell.colSpan !== 1) {
+                        return false;
+                    }
+                }
+                // Project Stage-II in merged 3-hour blocks
+                const startPeriod = day === 'SAT' ? 0 : 1;
+                const endPeriod = day === 'SAT' ? 5 : 6;
+                for (let p = startPeriod; p <= endPeriod; p += 3) {
+                    const slot = getClassSlot(day, periodOrder[p], context.slots);
                     const cell = getTimeTableSlotCell(slot);
-                    return normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
-                        normalizeSubjectNameForSchedule(expected) && cell && cell.colSpan === 1;
-                });
+                    if (!slot || !cell ||
+                        normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) !==
+                        normalizeSubjectNameForSchedule(projectLabel) ||
+                        cell.colSpan !== 3) {
+                        return false;
+                    }
+                    const next1 = getClassSlot(day, periodOrder[p + 1], context.slots);
+                    const next2 = getClassSlot(day, periodOrder[p + 2], context.slots);
+                    if (!next1 || !next2 ||
+                        (next1.value || '').trim() !== '' ||
+                        (next2.value || '').trim() !== '') {
+                        return false;
+                    }
+                }
+                return true;
             }) && misplacedMondayTuesdaySubjects.length === 0;
             if (isAlreadyCorrect) {
                 return fillClassBlankSlots(context, contextSelections);
@@ -9359,10 +9384,34 @@ const savedSelections = getTimeTableSelections();
             });
 
             projectDays.forEach(function (day) {
-                periodOrder.forEach(function (period, index) {
-                    const slot = getClassSlot(day, period, context.slots);
-                    slot.value = index === 0 && day !== 'SAT' ? seminarLabel : projectLabel;
-                });
+                const startPeriod = day === 'SAT' ? 0 : 1;
+                const endPeriod = day === 'SAT' ? 5 : 6;
+                if (day !== 'SAT') {
+                    const seminarSlot = getClassSlot(day, periodOrder[0], context.slots);
+                    if (seminarSlot) seminarSlot.value = seminarLabel;
+                }
+                for (let p = startPeriod; p <= endPeriod; p += 3) {
+                    const slot = getClassSlot(day, periodOrder[p], context.slots);
+                    const next1 = getClassSlot(day, periodOrder[p + 1], context.slots);
+                    const next2 = getClassSlot(day, periodOrder[p + 2], context.slots);
+                    if (slot && next1 && next2) {
+                        slot.value = projectLabel;
+                        next1.value = '';
+                        next2.value = '';
+                        const cell = getTimeTableSlotCell(slot);
+                        const cell1 = getTimeTableSlotCell(next1);
+                        const cell2 = getTimeTableSlotCell(next2);
+                        if (cell && cell1 && cell2) {
+                            cell.colSpan = 3;
+                            cell.classList.add('lab-merged-cell');
+                            slot.classList.add('lab-merged-slot');
+                            next1.classList.add('lab-merged-slot');
+                            next2.classList.add('lab-merged-slot');
+                            cell1.style.display = 'none';
+                            cell2.style.display = 'none';
+                        }
+                    }
+                }
             });
             return reservedSlots.length + relocatedCount + fillClassBlankSlots(context, contextSelections);
         }
