@@ -9267,6 +9267,14 @@ const savedSelections = getTimeTableSelections();
             };
             const projectLabel = getAssignmentSlotDisplayName(projectAssignment);
             const seminarLabel = getAssignmentSlotDisplayName(seminarAssignment);
+            const misplacedProjectWeekActivities = (context.slots || []).filter(function (slot) {
+                if (['MON', 'TUE'].indexOf(slot.dataset.day) === -1) {
+                    return false;
+                }
+                const subjectName = normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value));
+                return isProjectStageTwoSubject(slot.value) ||
+                    subjectName === normalizeSubjectNameForSchedule(seminarLabel);
+            });
             const isAlreadyCorrect = projectDays.every(function (day) {
                 return periodOrder.every(function (period, index) {
                     const slot = getClassSlot(day, period, context.slots);
@@ -9275,9 +9283,9 @@ const savedSelections = getTimeTableSelections();
                     return normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
                         normalizeSubjectNameForSchedule(expected) && cell && cell.colSpan === 1;
                 });
-            });
+            }) && misplacedProjectWeekActivities.length === 0;
             if (isAlreadyCorrect) {
-                return 0;
+                return fillClassBlankSlots(context, contextSelections);
             }
 
             const displaced = [];
@@ -9297,6 +9305,14 @@ const savedSelections = getTimeTableSelections();
             resetClassTimeTableMerges(context.slots);
             reservedSlots.forEach(function (slot) {
                 slot.value = '';
+            });
+            (context.slots || []).forEach(function (slot) {
+                if (['MON', 'TUE'].indexOf(slot.dataset.day) !== -1 &&
+                    (isProjectStageTwoSubject(slot.value) ||
+                        normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
+                        normalizeSubjectNameForSchedule(seminarLabel))) {
+                    slot.value = '';
+                }
             });
 
             let relocatedCount = 0;
@@ -9336,7 +9352,7 @@ const savedSelections = getTimeTableSelections();
                     slot.value = index === 0 && day !== 'SAT' ? seminarLabel : projectLabel;
                 });
             });
-            return reservedSlots.length + relocatedCount;
+            return reservedSlots.length + relocatedCount + fillClassBlankSlots(context, contextSelections);
         }
 
         function getClassSlot(day, period, slots) {
