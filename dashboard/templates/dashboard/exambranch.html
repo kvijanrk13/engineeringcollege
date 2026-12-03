@@ -2286,33 +2286,25 @@ Exam Branch
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="10:30-11:30">ELECTIVE PAPER</textarea></td>
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="11:40-12:40">OPTIMIZATION TECHNIQUES</textarea></td>
                                         <td class="break-slot">Break</td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15">DEEP LEARNING LAB</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10">DEEP LEARNING LAB</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10">OPTIMIZATION LAB</textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10"></textarea></td>
                                         {% elif day == 'TUE' %}
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="9:30-10:30">OPTIMIZATION TECHNIQUES</textarea></td>
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="10:30-11:30">DEEP LEARNING</textarea></td>
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="11:40-12:40">ELECTIVE PAPER</textarea></td>
                                         <td class="break-slot">Break</td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15">OPTIMIZATION LAB</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10">DEEP LEARNING LAB</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10">ELECTIVE LAB</textarea></td>
-                                        {% elif day in 'WED,THU,FRI' %}
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10"></textarea></td>
+                                        {% elif day in 'WED,THU,FRI,SAT' %}
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="9:30-10:30">Project Stage-II</textarea></td>
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="10:30-11:30">Project Stage-II</textarea></td>
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="11:40-12:40">Project Stage-II</textarea></td>
                                         <td class="break-slot">Break</td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15">Project Stage-II</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10">Project Stage-II</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10">Project Stage-II</textarea></td>
-                                        {% elif day == 'SAT' %}
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="9:30-10:30">Project Stage-II</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="10:30-11:30">Project Stage-II</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="11:40-12:40">Project Stage-II</textarea></td>
-                                        <td class="break-slot">Break</td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15">Project Stage-II</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10">Project Stage-II</textarea></td>
-                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10">Project Stage-II</textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="1:20-2:15"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="2:15-3:10"></textarea></td>
+                                        <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="3:15-4:10"></textarea></td>
                                         {% else %}
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="9:30-10:30"></textarea></td>
                                         <td><textarea class="form-control empty-timetable-slot" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}" data-day="{{ day }}" data-period="10:30-11:30"></textarea></td>
@@ -14034,6 +14026,75 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
                 updateLabTimeTable(selections, classContexts);
             });
         }
+
+        // Populate R22 IV-II IT timetable with faculty-selected subjects
+        function populateIVIIITTimetableFromFacultySelections() {
+            const saved = localStorage.getItem(subjectSelectionStorageKey);
+            if (!saved) return;
+
+            try {
+                const selections = JSON.parse(saved);
+                if (!Array.isArray(selections) || selections.length === 0) return;
+
+                // Filter for IV-II IT (year=4, semester=2, branch=IT, regulation=R22)
+                const ivIISelections = selections.filter(s => 
+                    s.regulation === 'R22' && 
+                    s.year === '4' && 
+                    s.semester === '2' && 
+                    (s.branch === 'IT' || s.branch === 'Information Technology')
+                );
+
+                if (ivIISelections.length === 0) return;
+
+                // Get unique subject names
+                const subjectNames = [...new Set(ivIISelections.map(s => s.subjectName).filter(Boolean))];
+                if (subjectNames.length === 0) return;
+
+                // Days and periods for afternoon slots (after break)
+                const days = ['WED', 'THU', 'FRI', 'SAT'];
+                const afternoonPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+                const monTueAfternoonPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+
+                let subjectIndex = 0;
+
+                // Fill WED/THU/FRI/SAT afternoon slots (3 hours each day = 3 periods)
+                days.forEach(day => {
+                    afternoonPeriods.forEach(period => {
+                        const selector = `textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"][data-day="${day}"][data-period="${period}"]`;
+                        const slot = document.querySelector(selector);
+                        if (slot && !slot.value.trim()) {
+                            slot.value = subjectNames[subjectIndex % subjectNames.length];
+                            subjectIndex++;
+                        }
+                    });
+                });
+
+                // Fill MON/TUE afternoon slots (currently empty)
+                ['MON', 'TUE'].forEach(day => {
+                    monTueAfternoonPeriods.forEach(period => {
+                        const selector = `textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"][data-day="${day}"][data-period="${period}"]`;
+                        const slot = document.querySelector(selector);
+                        if (slot && !slot.value.trim()) {
+                            slot.value = subjectNames[subjectIndex % subjectNames.length];
+                            subjectIndex++;
+                        }
+                    });
+                });
+
+                // Trigger change events to update load summaries
+                document.querySelectorAll('textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"]').forEach(slot => {
+                    slot.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+
+                renderAllTimeTableLoadSummaries();
+                setStatus(timeTableStatus, 'IV-II IT timetable populated with faculty-selected subjects', 'success');
+            } catch (error) {
+                console.error('Failed to populate IV-II IT timetable from faculty selections:', error);
+            }
+        }
+
+        // Run after a short delay to ensure DOM is ready
+        window.setTimeout(populateIVIIITTimetableFromFacultySelections, 600);
 
         })();
     </script>
