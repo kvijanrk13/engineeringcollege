@@ -2081,6 +2081,9 @@ Exam Branch
                             <i class="fas fa-clock"></i>
                             2026-27 reference
                         </div>
+                        <button type="button" class="btn exam-btn exam-btn-danger ms-2" id="clearAllTimetablesBtn">
+                            <i class="fas fa-trash-alt me-2"></i>Clear All Timetables
+                        </button>
                     </div>
 
                     <div class="time-table-meta">
@@ -2147,6 +2150,9 @@ Exam Branch
                             </button>
                             <button type="button" class="btn exam-btn exam-btn-primary timetable-edit-btn" data-edit-scope="main">
                                 <i class="fas fa-edit me-2"></i>Edit Timetable
+                            </button>
+                            <button type="button" class="btn exam-btn exam-btn-danger clear-timetable-btn" data-clear-scope="main">
+                                <i class="fas fa-trash me-2"></i>Clear This Timetable
                             </button>
                         </div>
                     </div>
@@ -2258,6 +2264,9 @@ Exam Branch
                                 </button>
                                 <button type="button" class="btn exam-btn exam-btn-primary timetable-edit-btn" data-edit-scope="empty">
                                     <i class="fas fa-edit me-2"></i>Edit Timetable
+                                </button>
+                                <button type="button" class="btn exam-btn exam-btn-danger clear-timetable-btn" data-clear-scope="empty" data-year-sem="{{ empty_timetable.year_sem }}" data-branch="{{ empty_timetable.branch }}" data-section="{{ empty_timetable.section|default:'' }}">
+                                    <i class="fas fa-trash me-2"></i>Clear This Timetable
                                 </button>
                             </div>
                         </div>
@@ -8409,6 +8418,89 @@ const savedSelections = getTimeTableSelections();
             setStatus(timeTableStatus, 'Timetable cleared', 'muted');
         }
 
+        function clearSpecificTimeTable(yearSem, branch, section) {
+            // Clear localStorage for this specific timetable
+            const storageKey = 'examBranchTimeTableData' + (yearSem || '') + (branch || '') + (section || '');
+            localStorage.removeItem(storageKey);
+            
+            // Also clear legacy keys
+            const legacyKeys = [
+                'examBranchTimeTableData',
+                'examBranchTimeTableDataNoSameHourRepeatsV2',
+                'examBranchTimeTableDataCompleteR22ThreeOneITV3',
+                'examBranchTimeTableDataCompleteR22ThreeOneITV4',
+                'examBranchTimeTableDataMainIndividualMatchV5',
+                'examBranchTimeTableDataR25FullLoadV6',
+                'examBranchTimeTableDataR25PowerBILoadV7',
+                'examBranchTimeTableDataAIMLOSLibraryV8',
+                'examBranchTimeTableDataActivitiesLastHourV9',
+                'examBranchTimeTableDataActivitiesLastHourV10',
+                'examBranchTimeTableDataSectionsProjectV11',
+                'examBranchTimeTableDataNoFourthYearProjectsV12',
+                'examBranchTimeTableDataAllowedContextsV13',
+                'examBranchTimeTableDataActivityPlacementV14',
+                'examBranchTimeTableDataNoLabClashesV15',
+                'examBranchTimeTableDataRequirementRepairV16',
+                'examBranchTimeTableDataRequiredLabsV17',
+                'examBranchTimeTableDataFixedLayoutsV18',
+                'examBranchTimeTableDataLoadSummaryV19',
+                'examBranchTimeTableDataPinnedFixedLayoutsV20',
+                'examBranchTimeTableDataR22DataMiningLabV22'
+            ];
+            legacyKeys.forEach(key => localStorage.removeItem(key));
+            
+            // Clear the UI for this specific timetable
+            const card = document.querySelector(`[data-empty-timetable-card][data-year-sem="${yearSem}"][data-branch="${branch}"][data-section="${section}"]`);
+            if (card) {
+                card.querySelectorAll('textarea.empty-timetable-slot').forEach(slot => {
+                    slot.value = '';
+                });
+            }
+            
+            // Also clear main timetable if it matches
+            if (timeTableYearField && timeTableBranchField && timeTableSemesterField) {
+                if (timeTableYearField.value === yearSem?.split('-')[0] && 
+                    timeTableSemesterField.value === yearSem?.split('-')[1] && 
+                    timeTableBranchField.value === branch) {
+                    timeTableSlots.forEach(slot => slot.value = '');
+                }
+            }
+            
+            renderAllTimeTableLoadSummaries();
+            setStatus(timeTableStatus, 'Timetable cleared', 'muted');
+        }
+
+        function clearAllTimetablesCompletely() {
+            // Clear all localStorage timetable keys
+            const allKeys = Object.keys(localStorage);
+            allKeys.forEach(key => {
+                if (key.startsWith('examBranchTimeTable') || 
+                    key.startsWith('examBranchLabTimeTable') ||
+                    key.startsWith('examBranchFacultySubjectSelection')) {
+                    localStorage.removeItem(key);
+                }
+            });
+            
+            // Clear all UI slots
+            clearAllTimeTableSlotValues();
+            
+            // Clear individual timetable meta fields
+            getIndividualTimeTableMetaFields().forEach(field => field.value = '');
+            
+            // Reset lab timetable
+            resetLabTimeTable();
+            
+            // Clear subject selection preview
+            renderSubjectSelectionPreview(null);
+            setStatus(subjectSelectionStatus, 'All data cleared', 'muted');
+            
+            renderAllTimeTableLoadSummaries();
+            setStatus(timeTableStatus, 'All timetables and data cleared', 'success');
+            
+            // Reload page to reset to defaults
+            setTimeout(() => location.reload(), 500);
+        }
+
         function getSubjectSelectionPayload() {
             const selectedOption = subjectSelectionFields.subjectName && subjectSelectionFields.subjectName.selectedIndex >= 0
                 ? subjectSelectionFields.subjectName.options[subjectSelectionFields.subjectName.selectedIndex]
@@ -13661,6 +13753,34 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
                 : (scope === 'individual' ? '<i class="fas fa-edit me-2"></i>Edit Individual Time Table' : '<i class="fas fa-edit me-2"></i>Edit Timetable');
             if (!enabled) saveTimeTableData();
         });
+
+        // Clear individual timetable buttons
+        document.addEventListener('click', function (event) {
+            const button = event.target.closest('.clear-timetable-btn');
+            if (!button) return;
+            const scope = button.dataset.clearScope;
+            if (scope === 'main') {
+                clearTimeTableData();
+            } else if (scope === 'empty') {
+                const yearSem = button.dataset.yearSem;
+                const branch = button.dataset.branch;
+                const section = button.dataset.section;
+                if (confirm('Clear this timetable and all period entries?')) {
+                    clearSpecificTimeTable(yearSem, branch, section);
+                }
+            }
+        });
+
+        // Clear ALL timetables button
+        const clearAllTimetablesBtn = document.getElementById('clearAllTimetablesBtn');
+        if (clearAllTimetablesBtn) {
+            clearAllTimetablesBtn.addEventListener('click', function () {
+                if (confirm('Clear ALL timetables (main, empty, individual, lab) and all saved data? This cannot be undone.')) {
+                    clearAllTimetablesCompletely();
+                }
+            });
+        }
+
         document.getElementById('timeTableSaveBtn').addEventListener('click', saveTimeTableData);
         document.getElementById('timeTableClearBtn').addEventListener('click', clearTimeTableData);
         document.getElementById('labTimeTableClearBtn').addEventListener('click', clearTimeTableData);
