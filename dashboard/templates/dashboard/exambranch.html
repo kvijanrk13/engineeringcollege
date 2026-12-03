@@ -4051,6 +4051,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
 
          function fillClassBlankSlots(context, classSelections, facultyOccupancyMap, labRoomOccupancyMap) {
              const assignments = buildClassAssignments(classSelections, context);
+             const isR22FourTwoIT = isR22FourTwoITContext(context);
              const subjectPeriodUsageMap = createSubjectPeriodUsageMap();
              const labDaysUsed = new Set();
              const days = shuffleTimetableValues(Array.from(new Set((context.slots || []).map(function (slot) {
@@ -4108,7 +4109,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                       return null;
                   }
                   const assignmentKey = normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName);
-                  if ((context.slots || []).some(function (slot) {
+                  if (!isR22FourTwoIT && (context.slots || []).some(function (slot) {
                       return slot.dataset.day === day && isVisibleFilledClassSlot(slot) &&
                           normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) === assignmentKey;
                   })) {
@@ -4173,7 +4174,14 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                  guard += 1;
                  placed = false;
                  refreshPlacedHours();
-                 shuffleTimetableValues(assignments).some(function (assignment, assignmentIndex) {
+                 const fillOrder = isR22FourTwoIT
+                     ? assignments.slice().sort(function (left, right) {
+                         const leftRatio = left.targetHours ? left.placedHours / left.targetHours : 1;
+                         const rightRatio = right.targetHours ? right.placedHours / right.targetHours : 1;
+                         return leftRatio - rightRatio || Number(left.isActivity) - Number(right.isActivity);
+                     })
+                     : shuffleTimetableValues(assignments);
+                 fillOrder.some(function (assignment, assignmentIndex) {
                      if (!assignment) {
                          return false;
                      }
@@ -9267,13 +9275,14 @@ const savedSelections = getTimeTableSelections();
             };
             const projectLabel = getAssignmentSlotDisplayName(projectAssignment);
             const seminarLabel = getAssignmentSlotDisplayName(seminarAssignment);
-            const misplacedProjectWeekActivities = (context.slots || []).filter(function (slot) {
-                if (['MON', 'TUE'].indexOf(slot.dataset.day) === -1) {
+            const misplacedMondayTuesdaySubjects = (context.slots || []).filter(function (slot) {
+                if (['MON', 'TUE'].indexOf(slot.dataset.day) === -1 || !slot.value.trim()) {
                     return false;
                 }
                 const subjectName = normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value));
                 return isProjectStageTwoSubject(slot.value) ||
-                    subjectName === normalizeSubjectNameForSchedule(seminarLabel);
+                    subjectName === normalizeSubjectNameForSchedule(seminarLabel) ||
+                    (contextSelections.length && !findClassAssignmentByLabel(assignments, slot.value));
             });
             const isAlreadyCorrect = projectDays.every(function (day) {
                 return periodOrder.every(function (period, index) {
@@ -9283,7 +9292,7 @@ const savedSelections = getTimeTableSelections();
                     return normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
                         normalizeSubjectNameForSchedule(expected) && cell && cell.colSpan === 1;
                 });
-            }) && misplacedProjectWeekActivities.length === 0;
+            }) && misplacedMondayTuesdaySubjects.length === 0;
             if (isAlreadyCorrect) {
                 return fillClassBlankSlots(context, contextSelections);
             }
@@ -9292,7 +9301,8 @@ const savedSelections = getTimeTableSelections();
             reservedSlots.forEach(function (slot) {
                 const value = (slot.value || '').trim();
                 if (!value || isProjectStageTwoSubject(value) ||
-                    normalizeSubjectNameForSchedule(getComparableSubjectValue(value)) === 'SEMINAR') {
+                    normalizeSubjectNameForSchedule(getComparableSubjectValue(value)) === 'SEMINAR' ||
+                    !findClassAssignmentByLabel(assignments, value)) {
                     return;
                 }
                 const cell = getTimeTableSlotCell(slot);
@@ -9307,10 +9317,9 @@ const savedSelections = getTimeTableSelections();
                 slot.value = '';
             });
             (context.slots || []).forEach(function (slot) {
-                if (['MON', 'TUE'].indexOf(slot.dataset.day) !== -1 &&
-                    (isProjectStageTwoSubject(slot.value) ||
-                        normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
-                        normalizeSubjectNameForSchedule(seminarLabel))) {
+                if (['MON', 'TUE'].indexOf(slot.dataset.day) !== -1 && slot.value.trim() &&
+                    (isProjectStageTwoITSubject(slot.value, seminarLabel) ||
+                        (contextSelections.length && !findClassAssignmentByLabel(assignments, slot.value)))) {
                     slot.value = '';
                 }
             });
@@ -9353,6 +9362,12 @@ const savedSelections = getTimeTableSelections();
                 });
             });
             return reservedSlots.length + relocatedCount + fillClassBlankSlots(context, contextSelections);
+        }
+
+        function isProjectStageTwoITSubject(value, seminarLabel) {
+            return isProjectStageTwoSubject(value) ||
+                normalizeSubjectNameForSchedule(getComparableSubjectValue(value)) ===
+                normalizeSubjectNameForSchedule(seminarLabel);
         }
 
         function getClassSlot(day, period, slots) {
@@ -12116,20 +12131,26 @@ const savedSelections = getTimeTableSelections();
                         assignment !== seminarAssignment &&
                         !isProjectStageTwoSubject(assignment.subjectName || assignment.displayName);
                 });
-                mondayTuesdayAssignments.forEach(function (assignment) {
-                    const target = targetOf(assignment);
-                    let placed = 0;
-                    let attempts = 0;
-                    while (placed < target && attempts < 100) {
-                        attempts += 1;
+                const placedHoursByAssignment = new Map(mondayTuesdayAssignments.map(function (assignment) {
+                    return [assignment, 0];
+                }));
+                let madePlacement = true;
+                while (madePlacement) {
+                    madePlacement = false;
+                    mondayTuesdayAssignments.forEach(function (assignment) {
+                        const target = targetOf(assignment);
+                        const placed = placedHoursByAssignment.get(assignment) || 0;
+                        const duration = assignment.isLab ? 2 : 1;
+                        if (placed + duration > target) {
+                            return;
+                        }
                         let placement = null;
                         ['MON', 'TUE'].some(function (day) {
                             const periodIndexes = assignment.isLab
                                 ? [0, 3]
                                 : periodOrder.map(function (_, index) { return index; });
                             return periodIndexes.some(function (periodIndex) {
-                                const duration = assignment.isLab ? 2 : 1;
-                                if (placed + duration > target || !slotFree(day, periodIndex) ||
+                                if (!slotFree(day, periodIndex) ||
                                     (duration > 1 && !slotFree(day, periodIndex + 1)) ||
                                     facultyClashes(day, periodIndex, duration, assignment.facultyKey) ||
                                     hasLabRoomPeriodConflict(labRoomOccupancyMap, assignment, day, periodIndex, duration)) {
@@ -12145,13 +12166,18 @@ const savedSelections = getTimeTableSelections();
                                 return true;
                             });
                         });
-                        if (!placement) {
-                            console.warn('Could not place all selected IV-II IT hours for', assignment.displayName || assignment.subjectName);
-                            break;
+                        if (placement) {
+                            placedHoursByAssignment.set(assignment, placed + placement);
+                            madePlacement = true;
                         }
-                        placed += placement;
-                    }
+                    });
+                }
+                mondayTuesdayAssignments.forEach(function (assignment) {
+                    const placed = placedHoursByAssignment.get(assignment) || 0;
                     assignment.placedHours = placed;
+                    if (placed < targetOf(assignment)) {
+                        console.warn('Could not place all selected IV-II IT hours for', assignment.displayName || assignment.subjectName);
+                    }
                 });
                 return { counts: counts, labMergedCount: labMergedCount, totalHours: totalHours };
             }
