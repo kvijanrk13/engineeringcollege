@@ -2680,30 +2680,36 @@ Exam Branch
         }
 
         function getAllSavedClassContexts(person) {
+            const selections = person === undefined ? getTimeTableSelections() : getTimeTableSelectionsForPerson(person);
+            const selectedContexts = getAllClassContextsFromSelections(selections);
             const storageKey = person === undefined
                 ? getActiveTimeTableStorageKey()
                 : getTimeTableStorageKey(person);
             const saved = localStorage.getItem(storageKey);
-            if (!saved) return [];
+            if (!saved) return selectedContexts;
             try {
                 const payload = JSON.parse(saved);
-                const contexts = [];
+                const contexts = selectedContexts;
                 
                 // Add main timetable context from saved slots
                 const mainSlots = Array.isArray(payload.slots) ? payload.slots : [];
                 if (mainSlots.length > 0) {
-                    const primarySpec = primaryFixedTimeTableSpec;
+                    const primaryContext = selectedContexts.find(function (context) {
+                        return context.isPrimary;
+                    }) || selectedContexts.find(function (context) {
+                        return normalizeAcademicLevelValue(context.year) === normalizeAcademicLevelValue(primaryFixedTimeTableSpec.year) &&
+                            normalizeAcademicLevelValue(context.semester) === normalizeAcademicLevelValue(primaryFixedTimeTableSpec.semester) &&
+                            normalizeBranchValue(context.branch) === normalizeBranchValue(primaryFixedTimeTableSpec.branch);
+                    });
+                    const primarySpec = primaryContext || primaryFixedTimeTableSpec;
                     const year = primarySpec.year;
                     const semester = primarySpec.semester;
                     const branch = primarySpec.branch;
-                    const section = primarySpec.section;
-                    const regulation = primarySpec.regulation;
-                    const selectionKey = [
-                        regulation,
+                    const section = primarySpec.section || '';
+                    const regulation = primarySpec.regulation || 'R22';
+                    const selectionKey = primarySpec.selectionKey || [regulation,
                         getClassContextKey(year, semester, branch),
-                        getSectionContextValue(section, branch)
-                    ].filter(function (entry) { return entry !== ''; }).join('|');
-                    
+                        getSectionContextValue(section, branch)].filter(Boolean).join('|');
                     const slotElements = mainSlots.map(function (slotEntry) {
                         return {
                             dataset: { day: slotEntry.day, period: slotEntry.period },
@@ -2713,7 +2719,14 @@ Exam Branch
                             }
                         };
                     });
-                    contexts.push({
+                    const existingPrimaryContext = contexts.find(function (context) {
+                        return context.selectionKey === selectionKey;
+                    });
+                    if (existingPrimaryContext) {
+                        existingPrimaryContext.slots = slotElements;
+                        existingPrimaryContext.slotSelector = '.timetable-slot';
+                        existingPrimaryContext.isPrimary = true;
+                    } else contexts.push({
                         selectionKey: selectionKey,
                         regulation: regulation,
                         year: normalizeClassValue(year),
@@ -2737,14 +2750,14 @@ Exam Branch
                     const semester = yearSem[1] || '';
                     const branch = tableData.branch || 'IT';
                     const section = tableData.section || '';
-                    const savedSelection = getStoredSubjectSelections().find(function (selection) {
-                        return normalizeAcademicLevelValue(selection.year) === normalizeAcademicLevelValue(year) &&
-                            normalizeAcademicLevelValue(selection.semester) === normalizeAcademicLevelValue(semester) &&
-                            normalizeBranchValue(selection.branch) === normalizeBranchValue(branch) &&
-                            (!shouldUseSectionContext(branch) || getSectionContextValue(selection.section, branch) === getSectionContextValue(section, branch));
+                    const matchingContext = contexts.find(function (context) {
+                        return normalizeAcademicLevelValue(context.year) === normalizeAcademicLevelValue(year) &&
+                            normalizeAcademicLevelValue(context.semester) === normalizeAcademicLevelValue(semester) &&
+                            normalizeBranchValue(context.branch) === normalizeBranchValue(branch) &&
+                            (!shouldUseSectionContext(branch) || context.section === getSectionContextValue(section, branch));
                     });
-                    const effectiveRegulation = normalizeClassValue((savedSelection && savedSelection.regulation) || 'R22');
-                    const effectiveSection = getSectionContextValue(section || (savedSelection && savedSelection.section), branch);
+                    const effectiveRegulation = (matchingContext && matchingContext.regulation) || 'R22';
+                    const effectiveSection = getSectionContextValue(section || (matchingContext && matchingContext.section), branch);
                     const selectionKey = [
                         effectiveRegulation,
                         getClassContextKey(year, semester, branch),
@@ -2760,7 +2773,12 @@ Exam Branch
                             }
                         };
                     });
-                    contexts.push({
+                    const existingContext = contexts.find(function (context) { return context.selectionKey === selectionKey; });
+                    if (existingContext) {
+                        existingContext.slots = slotElements;
+                        existingContext.slotSelector = '.empty-timetable-slot';
+                        existingContext.isPrimary = false;
+                    } else contexts.push({
                         selectionKey: selectionKey,
                         regulation: effectiveRegulation,
                         year: normalizeClassValue(year),
@@ -10465,6 +10483,42 @@ const savedSelections = getTimeTableSelections();
             selections = normalizeSubjectSelections(selections === undefined ? getTimeTableSelections() : selections);
             const contexts = [];
             const seen = new Set();
+            getAllClassContextsFromSelections(selections).forEach(function (selectedContext) {
+                const primarySelectionKey = [
+                    primaryRegulation,
+                    getClassContextKey(primaryYear, primarySemester, primaryBranch),
+                    getSectionContextValue(primarySection, primaryBranch)
+                ].filter(Boolean).join('|');
+                if (selectedContext.selectionKey === primarySelectionKey) {
+                    selectedContext.slots = timeTableSlots;
+                    selectedContext.slotSelector = '.timetable-slot';
+                    selectedContext.titleElement = document.querySelector('#timetable .section-title');
+                    selectedContext.isPrimary = true;
+                    seen.add(selectedContext.selectionKey);
+                    updateClassContextTitle(selectedContext);
+                    contexts.push(selectedContext);
+                    return;
+                }
+                let card = emptyTimeTableCards.find(function (candidate) {
+                    const yearSem = String(candidate.dataset.yearSem || '').split('-');
+                    return normalizeAcademicLevelValue(yearSem[0]) === normalizeAcademicLevelValue(selectedContext.year) &&
+                        normalizeAcademicLevelValue(yearSem[1]) === normalizeAcademicLevelValue(selectedContext.semester) &&
+                        normalizeBranchValue(candidate.dataset.branch) === normalizeBranchValue(selectedContext.branch) &&
+                        getSectionContextValue(candidate.dataset.section, selectedContext.branch) === selectedContext.section;
+                });
+                if (!card) card = createClassTimeTableCard(selectedContext);
+                if (card) {
+                    selectedContext.slots = Array.from(card.querySelectorAll('.empty-timetable-slot'));
+                    selectedContext.slotSelector = '.empty-timetable-slot';
+                    selectedContext.titleElement = card.querySelector('.card-title');
+                    card.style.display = '';
+                }
+                if (!seen.has(selectedContext.selectionKey)) {
+                    seen.add(selectedContext.selectionKey);
+                    updateClassContextTitle(selectedContext);
+                    contexts.push(selectedContext);
+                }
+            });
             const primarySpec = primaryFixedTimeTableSpec;
             const primaryYear = primarySpec.year;
             const primarySemester = primarySpec.semester;
@@ -10482,7 +10536,15 @@ const savedSelections = getTimeTableSelections();
                 return true;
             }
 
-            addContext({
+            const primarySelectionKey = [
+                primaryRegulation,
+                getClassContextKey(primaryYear, primarySemester, primaryBranch),
+                getSectionContextValue(primarySection, primaryBranch)
+            ].filter(Boolean).join('|');
+            const hasPrimarySelection = selections.some(function (selection) {
+                return getSelectionContextKey(selection) === primarySelectionKey;
+            });
+            if (!seen.has(primarySelectionKey) && hasPrimarySelection) addContext({
                 key: getClassContextKey(primaryYear, primarySemester, primaryBranch),
                 selectionKey: [
                     primaryRegulation,
@@ -10516,15 +10578,19 @@ const savedSelections = getTimeTableSelections();
                         (!shouldUseSectionContext(branch) || spec.section === cardSection);
                 }) || null;
                 const matchingSelection = findSelectionForClass(selections, year, semester, branch,
-                    allowedSpec ? allowedSpec.regulation : 'R22', cardSection);
+                    allowedSpec ? allowedSpec.regulation : '', cardSection);
                 const matchingSavedSelection = (selections || []).find(function (selection) {
                     return normalizeAcademicLevelValue(selection.year) === normalizeAcademicLevelValue(year) &&
                         normalizeAcademicLevelValue(selection.semester) === normalizeAcademicLevelValue(semester) &&
                         normalizeBranchValue(selection.branch) === normalizeBranchValue(branch) &&
                         (!shouldUseSectionContext(branch) || getSectionContextValue(selection.section, branch) === cardSection);
                 });
-                const regulation = (allowedSpec && allowedSpec.regulation) ||
-                    (matchingSavedSelection && matchingSavedSelection.regulation) || 'R22';
+                const regulation = (matchingSavedSelection && matchingSavedSelection.regulation) ||
+                    (allowedSpec && allowedSpec.regulation) || 'R22';
+                if (!matchingSavedSelection) {
+                    card.style.display = 'none';
+                    return;
+                }
                 const section = shouldUseSectionContext(branch)
                     ? cardSection || (matchingSelection ? matchingSelection.section : 'A')
                     : '';
@@ -10549,43 +10615,6 @@ const savedSelections = getTimeTableSelections();
                     isPrimary: false
                 });
                 card.style.display = added ? '' : 'none';
-            });
-
-            getAllClassContextsFromSelections(selections).forEach(function (selectedContext) {
-                if (seen.has(selectedContext.selectionKey)) return;
-                let card = emptyTimeTableCards.find(function (candidate) {
-                    const yearSem = String(candidate.dataset.yearSem || '').split('-');
-                    return normalizeAcademicLevelValue(yearSem[0]) === normalizeAcademicLevelValue(selectedContext.year) &&
-                        normalizeAcademicLevelValue(yearSem[1]) === normalizeAcademicLevelValue(selectedContext.semester) &&
-                        normalizeBranchValue(candidate.dataset.branch) === normalizeBranchValue(selectedContext.branch) &&
-                        getSectionContextValue(candidate.dataset.section, selectedContext.branch) === selectedContext.section;
-                });
-                if (!card) card = createClassTimeTableCard(selectedContext);
-                if (card) {
-                    selectedContext.slots = Array.from(card.querySelectorAll('.empty-timetable-slot'));
-                    selectedContext.slotSelector = '.empty-timetable-slot';
-                    selectedContext.titleElement = card.querySelector('.card-title');
-                    card.style.display = '';
-                }
-                addContext(selectedContext);
-            });
-
-            getAllClassContextsFromSelections(selections).forEach(function (selectedContext) {
-                if (seen.has(selectedContext.selectionKey)) return;
-                const matchingCard = emptyTimeTableCards.find(function (card) {
-                    const yearSem = String(card.dataset.yearSem || '').split('-');
-                    return normalizeAcademicLevelValue(yearSem[0]) === normalizeAcademicLevelValue(selectedContext.year) &&
-                        normalizeAcademicLevelValue(yearSem[1]) === normalizeAcademicLevelValue(selectedContext.semester) &&
-                        normalizeBranchValue(card.dataset.branch) === normalizeBranchValue(selectedContext.branch) &&
-                        (!shouldUseSectionContext(selectedContext.branch) ||
-                            getSectionContextValue(card.dataset.section, selectedContext.branch) === selectedContext.section);
-                });
-                if (matchingCard) {
-                    selectedContext.slots = Array.from(matchingCard.querySelectorAll('.empty-timetable-slot'));
-                    selectedContext.slotSelector = '.empty-timetable-slot';
-                    selectedContext.titleElement = matchingCard.querySelector('.card-title');
-                }
-                addContext(selectedContext);
             });
 
             return contexts;
