@@ -7639,6 +7639,7 @@ const savedSelections = getTimeTableSelections();
             }
 
             saveTimeTableData();
+            const hasSavedTimeTable = Boolean(localStorage.getItem(getTimeTableStorageKey(nextPerson)));
             activeTimeTablePerson = nextPerson;
             if (timeTablePersonFilter) {
                 timeTablePersonFilter.value = activeTimeTablePerson;
@@ -7659,6 +7660,32 @@ const savedSelections = getTimeTableSelections();
             renderCourseReference(selections);
             updateLabTimeTable(selections, getClassTimeTableContexts(selections));
             renderAllTimeTableLoadSummaries();
+            const savedContexts = nextPerson ? getAllSavedClassContexts(nextPerson) : [];
+            if (nextPerson && selections.length &&
+                (!hasSavedTimeTable || !areSelectedLabsScheduled(selections, savedContexts))) {
+                if (!hasSavedTimeTable) {
+                    clearAllTimeTableSlotValues();
+                }
+                generateTimeTableFromSubjectSelection();
+            }
+        }
+
+        function areSelectedLabsScheduled(selections, classContexts) {
+            return normalizeSubjectSelections(selections).filter(isLabSubjectSelection).every(function (selection) {
+                const context = (classContexts || []).find(function (candidate) {
+                    return candidate.selectionKey === getSelectionContextKey(selection);
+                });
+                if (!context) {
+                    return false;
+                }
+                const labels = getScheduleLabelsForSelection(selection).concat([
+                    selection.subjectName,
+                    getShortSubjectLabel(selection.subjectName)
+                ]).map(normalizeSubjectNameForSchedule);
+                return context.slots.some(function (slot) {
+                    return labels.includes(normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)));
+                });
+            });
         }
 
         function escapeExcelCell(value) {
