@@ -9126,6 +9126,9 @@ const savedSelections = getTimeTableSelections();
             if (!isR22FourTwoContext(context)) {
                 return 0;
             }
+            if (isR22FourTwoITContext(context)) {
+                return enforceR22FourTwoITProjectWeek(context);
+            }
 
             const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
             const projectPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
@@ -9229,6 +9232,111 @@ const savedSelections = getTimeTableSelections();
             });
 
             return 1 + relocatedCount;
+        }
+
+        function enforceR22FourTwoITProjectWeek(context) {
+            const projectDays = ['WED', 'THU', 'FRI', 'SAT'];
+            const reservedSlots = [];
+            projectDays.forEach(function (day) {
+                periodOrder.forEach(function (period) {
+                    reservedSlots.push(getClassSlot(day, period, context.slots));
+                });
+            });
+            if (reservedSlots.some(function (slot) { return !slot; })) {
+                console.warn('Could not enforce the R22 IV-II IT Project Stage-II week: timetable periods are unavailable');
+                return 0;
+            }
+
+            const contextSelections = getSelectionsForClassContext(getTimeTableSelections(), context);
+            const assignments = buildClassAssignments(contextSelections, context);
+            const projectAssignment = assignments.find(function (assignment) {
+                return isProjectStageTwoSubject(assignment.subjectName || assignment.displayName);
+            }) || {
+                subjectName: 'Project Stage-II',
+                displayName: 'Project Stage-II',
+                facultyKey: '',
+                isLab: false
+            };
+            const seminarAssignment = assignments.find(function (assignment) {
+                return normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName) === 'SEMINAR';
+            }) || {
+                subjectName: 'SEMINAR',
+                displayName: 'SEMINAR',
+                facultyKey: '',
+                isLab: false
+            };
+            const projectLabel = getAssignmentSlotDisplayName(projectAssignment);
+            const seminarLabel = getAssignmentSlotDisplayName(seminarAssignment);
+            const isAlreadyCorrect = projectDays.every(function (day) {
+                return periodOrder.every(function (period, index) {
+                    const slot = getClassSlot(day, period, context.slots);
+                    const expected = index === 0 && day !== 'SAT' ? seminarLabel : projectLabel;
+                    const cell = getTimeTableSlotCell(slot);
+                    return normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
+                        normalizeSubjectNameForSchedule(expected) && cell && cell.colSpan === 1;
+                });
+            });
+            if (isAlreadyCorrect) {
+                return 0;
+            }
+
+            const displaced = [];
+            reservedSlots.forEach(function (slot) {
+                const value = (slot.value || '').trim();
+                if (!value || isProjectStageTwoSubject(value) ||
+                    normalizeSubjectNameForSchedule(getComparableSubjectValue(value)) === 'SEMINAR') {
+                    return;
+                }
+                const cell = getTimeTableSlotCell(slot);
+                displaced.push({
+                    value: value,
+                    duration: cell && cell.colSpan > 1 ? cell.colSpan : 1
+                });
+            });
+
+            resetClassTimeTableMerges(context.slots);
+            reservedSlots.forEach(function (slot) {
+                slot.value = '';
+            });
+
+            let relocatedCount = 0;
+            displaced.forEach(function (entry) {
+                const targetDays = ['MON', 'TUE'];
+                const targetPeriods = entry.duration > 1 ? [0, 3] : periodOrder.map(function (_, index) { return index; });
+                let relocated = false;
+                targetDays.some(function (day) {
+                    return targetPeriods.some(function (periodIndex) {
+                        const target = getClassSlot(day, periodOrder[periodIndex], context.slots);
+                        const next = entry.duration > 1
+                            ? getClassSlot(day, periodOrder[periodIndex + 1], context.slots)
+                            : null;
+                        if (!target || target.value.trim() ||
+                            (entry.duration > 1 && (!next || next.value.trim()))) {
+                            return false;
+                        }
+                        if (entry.duration > 1) {
+                            relocated = mergeSlotWithNextPeriod(target, entry.value, context.slotSelector);
+                        } else {
+                            target.value = entry.value;
+                            relocated = true;
+                        }
+                        return relocated;
+                    });
+                });
+                if (relocated) {
+                    relocatedCount += entry.duration;
+                } else {
+                    console.warn('Could not relocate an R22 IV-II IT subject into Monday or Tuesday:', entry.value);
+                }
+            });
+
+            projectDays.forEach(function (day) {
+                periodOrder.forEach(function (period, index) {
+                    const slot = getClassSlot(day, period, context.slots);
+                    slot.value = index === 0 && day !== 'SAT' ? seminarLabel : projectLabel;
+                });
+            });
+            return reservedSlots.length + relocatedCount;
         }
 
         function getClassSlot(day, period, slots) {
@@ -11728,6 +11836,27 @@ const savedSelections = getTimeTableSelections();
                 });
                 return true;
             }
+            function placeR22FourTwoITProjectWeek(projectAssignment, seminarAssignment) {
+                const reservedDays = ['WED', 'THU', 'FRI', 'SAT'];
+                const reservedPeriods = periodOrder.map(function (_, index) { return index; });
+                if (reservedDays.some(function (day) {
+                    return reservedPeriods.some(function (periodIndex) {
+                        return !slotFree(day, periodIndex);
+                    });
+                })) {
+                    return false;
+                }
+
+                reservedDays.forEach(function (day) {
+                    reservedPeriods.forEach(function (periodIndex) {
+                        const assignment = periodIndex === 0 && day !== 'SAT'
+                            ? seminarAssignment
+                            : projectAssignment;
+                        placeSingle(assignment, day, periodIndex);
+                    });
+                });
+                return true;
+            }
             function placeExactAssignments(exactAssignments) {
                 const slotsByDay = new Map(days.map(function (day) {
                     return [day, shuffleTimetableValues((context.slots || []).filter(function (slot) {
@@ -11947,6 +12076,69 @@ const savedSelections = getTimeTableSelections();
                 fourthYearLibraryAssignments.length === 1 && targetOf(fourthYearLibraryAssignments[0]) === 1 &&
                 sports.length === 1 && targetOf(sports[0]) === 1 &&
                 assignments.reduce(function (total, assignment) { return total + targetOf(assignment); }, 0) === 36;
+
+            if (isR22FourTwoITContext(context)) {
+                const projectAssignment = projectStageTwoAssignments[0];
+                const seminarAssignment = fourthYearSeminarAssignments[0] || {
+                    selection: null,
+                    subjectName: 'SEMINAR',
+                    displayName: 'SEMINAR',
+                    facultyKey: '',
+                    labRoomNumber: '',
+                    isLab: false,
+                    isActivity: true,
+                    targetHours: 3,
+                    placedHours: 0
+                };
+                if (!projectAssignment || !placeR22FourTwoITProjectWeek(projectAssignment, seminarAssignment)) {
+                    console.warn('Could not reserve Wednesday-Saturday for the R22 IV-II IT Project Stage-II week');
+                    return { counts: counts, labMergedCount: labMergedCount, totalHours: totalHours };
+                }
+
+                const mondayTuesdayAssignments = assignments.filter(function (assignment) {
+                    return assignment !== projectAssignment &&
+                        assignment !== seminarAssignment &&
+                        !isProjectStageTwoSubject(assignment.subjectName || assignment.displayName);
+                });
+                mondayTuesdayAssignments.forEach(function (assignment) {
+                    const target = targetOf(assignment);
+                    let placed = 0;
+                    let attempts = 0;
+                    while (placed < target && attempts < 100) {
+                        attempts += 1;
+                        let placement = null;
+                        ['MON', 'TUE'].some(function (day) {
+                            const periodIndexes = assignment.isLab
+                                ? [0, 3]
+                                : periodOrder.map(function (_, index) { return index; });
+                            return periodIndexes.some(function (periodIndex) {
+                                const duration = assignment.isLab ? 2 : 1;
+                                if (placed + duration > target || !slotFree(day, periodIndex) ||
+                                    (duration > 1 && !slotFree(day, periodIndex + 1)) ||
+                                    facultyClashes(day, periodIndex, duration, assignment.facultyKey) ||
+                                    hasLabRoomPeriodConflict(labRoomOccupancyMap, assignment, day, periodIndex, duration)) {
+                                    return false;
+                                }
+                                if (duration > 1) {
+                                    placeMerged(assignment, day, periodIndex, duration);
+                                    labDaysUsed.add(day);
+                                } else {
+                                    placeSingle(assignment, day, periodIndex);
+                                }
+                                placement = duration;
+                                return true;
+                            });
+                        });
+                        if (!placement) {
+                            console.warn('Could not place all selected IV-II IT hours for', assignment.displayName || assignment.subjectName);
+                            break;
+                        }
+                        placed += placement;
+                    }
+                    assignment.placedHours = placed;
+                });
+                return { counts: counts, labMergedCount: labMergedCount, totalHours: totalHours };
+            }
 
             if (isFourthYearSecondSem &&
                 (projectStageTwoAssignments.length !== 1 || !placeProjectStageTwoEveryDay(projectStageTwoAssignments[0]))) {
