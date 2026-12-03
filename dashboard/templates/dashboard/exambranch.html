@@ -3226,6 +3226,18 @@ Exam Branch
             return normalizeSubjectNameForSchedule(getShortSubjectLabel(parts[parts.length - 1] || ''));
         }
 
+        function getScheduleCourseKeysForAssignment(assignment) {
+            if (!assignment) return new Set();
+            const selection = assignment.selection || {};
+            const subjectName = assignment.subjectName || '';
+            const labels = [assignment.displayName, subjectName, selection.subjectCode]
+                .concat(getScheduleLabelsForSubjectName(subjectName))
+                .concat(getScheduleLabelsForSelection(selection));
+            return new Set(labels.filter(Boolean).map(function (label) {
+                return getScheduleCourseKey(label);
+            }).filter(Boolean));
+        }
+
         function normalizeTimeTableDisplayValue(value) {
             const rawValue = String(value || '').trim();
             if (!rawValue) {
@@ -7751,8 +7763,10 @@ const savedSelections = getTimeTableSelections();
                      return getScheduleCourseKey(slot.value || '');
                  }).filter(Boolean));
                  const hasMissingTheory = assignments.some(function (assignment) {
-                     return !assignment.isLab && !assignment.isActivity &&
-                         !scheduledLabels.has(getScheduleCourseKey(assignment.displayName || assignment.subjectName));
+                     if (assignment.isLab || assignment.isActivity) return false;
+                     return !Array.from(getScheduleCourseKeysForAssignment(assignment)).some(function (key) {
+                         return scheduledLabels.has(key);
+                     });
                  });
                  if (!hasMissingTheory) return false;
                  const wasIntentionallyClearedAIMLSection = aiMlSectionResetPending && isR22ThreeTwoAIMLContext(context) &&
@@ -10681,10 +10695,9 @@ const savedSelections = getTimeTableSelections();
                     return !assignment.isLab && !assignment.isActivity;
                 });
                 assignments.forEach(function (assignment) {
+                    const assignmentKeys = getScheduleCourseKeysForAssignment(assignment);
                     const alreadyDisplayed = (context.slots || []).some(function (slot) {
-                        return isVisibleFilledClassSlot(slot) && Boolean(
-                            findClassAssignmentByLabel([assignment], getComparableSubjectValue(slot.value))
-                        );
+                        return isVisibleFilledClassSlot(slot) && assignmentKeys.has(getScheduleCourseKey(slot.value));
                     });
                     if (alreadyDisplayed) return;
 
@@ -11598,26 +11611,16 @@ const savedSelections = getTimeTableSelections();
         }
 
         function findClassAssignmentByLabel(assignments, label) {
-            const wantedLabels = getScheduleLabelsForSubjectName(label).concat([label, getShortSubjectLabel(label)]);
-            const wantedKeys = new Set(wantedLabels.map(function (entry) {
-                return normalizeSubjectNameForSchedule(entry);
-            }));
-            const labelIsLab = isLaboratorySubject(label);
+            const normalizedLabel = String(getComparableSubjectValue(label) || '').split(' - ').pop().trim();
+            const wantedKey = getScheduleCourseKey(normalizedLabel);
+            const labelIsLab = isLaboratorySubject(normalizedLabel);
             const candidates = (assignments || []).filter(function (assignment) {
                 if (labelIsLab !== Boolean(assignment && assignment.isLab)) {
                     return false;
                 }
-                const assignmentLabels = [assignment.displayName, assignment.subjectName]
-                    .concat(getScheduleLabelsForSubjectName(assignment.subjectName || assignment.displayName));
-                return assignmentLabels.some(function (entry) {
-                    return wantedKeys.has(normalizeSubjectNameForSchedule(entry));
-                });
+                return getScheduleCourseKeysForAssignment(assignment).has(wantedKey);
             });
-            const exactLabelKey = normalizeSubjectNameForSchedule(getComparableSubjectValue(label));
-            return candidates.find(function (assignment) {
-                return normalizeSubjectNameForSchedule(assignment.displayName) === exactLabelKey ||
-                    normalizeSubjectNameForSchedule(assignment.subjectName) === exactLabelKey;
-            }) || candidates[0] || null;
+            return candidates[0] || null;
         }
 
         function createFallbackAssignmentForLabel(label) {
