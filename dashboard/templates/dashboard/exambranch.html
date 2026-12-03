@@ -3829,7 +3829,7 @@ Exam Branch
 
         function repairAllTimetableResourceConflicts(classContexts, selections) {
             const contexts = classContexts || getClassTimeTableContexts(selections || getTimeTableSelections());
-            const summary = { faculty: 0, labRoom: 0 };
+            const summary = { faculty: 0, labRoom: 0, projectStageTwo: 0 };
             for (let pass = 0; pass < 3; pass += 1) {
                 const facultyRepairs = repairAllFacultyConflicts(contexts, selections);
                 const labRoomRepairs = repairAllClassLabRoomConflicts(contexts, selections);
@@ -3839,6 +3839,9 @@ Exam Branch
                     break;
                 }
             }
+            summary.projectStageTwo = contexts.reduce(function (total, context) {
+                return total + enforceR22FourTwoProjectStageTwoSchedule(context);
+            }, 0);
             return summary;
         }
 
@@ -3998,6 +4001,7 @@ function repairAllClassTimeTableSameHourRepeats(classContexts) {
                  movedActivities: 0,
                  annotatedLabRooms: 0,
                  mergedLabRepairs: 0,
+                 projectStageTwo: 0,
                  total: 0
              };
 
@@ -4029,6 +4033,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
              const finalResourceRepairs = repairAllTimetableResourceConflicts(contexts, normalizedSelections);
              summary.labRoomConflicts += finalResourceRepairs.labRoom;
              summary.facultyConflicts += finalResourceRepairs.faculty;
+             summary.projectStageTwo += finalResourceRepairs.projectStageTwo;
              summary.total = summary.sameHourRepeats +
                  summary.labRoomConflicts +
                  summary.facultyConflicts +
@@ -4036,6 +4041,7 @@ summary.sameHourRepeats += repairAllClassTimeTableSameHourRepeats(contexts);
                  summary.addedAIMLOSLab +
                  summary.fixedLayouts +
                  summary.projectStageLabs +
+                 summary.projectStageTwo +
                  summary.movedActivities +
                  summary.annotatedLabRooms +
                  summary.mergedLabRepairs;
@@ -7592,6 +7598,7 @@ const savedSelections = getTimeTableSelections();
                 clearAllTimeTableSlotValues();
                 const defaultContexts = getClassTimeTableContexts(getTimeTableSelections());
                 enforceActivitiesLastHours(defaultContexts);
+                defaultContexts.forEach(enforceR22FourTwoProjectStageTwoSchedule);
                 saveTimeTableData();
                 renderAllTimeTableLoadSummaries();
                 setStatus(timeTableStatus, 'Blank timetable ready', 'muted');
@@ -7607,12 +7614,16 @@ const savedSelections = getTimeTableSelections();
                     (repairedSameHourRepeats || migratedLegacyTimetable ? '; timetable clashes were corrected' : ''),
                     'success'
                 );
-                const activityRepairs = enforceActivitiesLastHours(getClassTimeTableContexts(getTimeTableSelections()));
-                if (repairedSameHourRepeats || migratedLegacyTimetable || activityRepairs) {
+                const loadedContexts = getClassTimeTableContexts(getTimeTableSelections());
+                const activityRepairs = enforceActivitiesLastHours(loadedContexts);
+                const projectStageTwoRepairs = loadedContexts.reduce(function (total, context) {
+                    return total + enforceR22FourTwoProjectStageTwoSchedule(context);
+                }, 0);
+                if (repairedSameHourRepeats || migratedLegacyTimetable || activityRepairs || projectStageTwoRepairs) {
                     const allContexts = getAllSavedClassContexts();
                     syncIndividualTimeTablesWithMainTables(getTimeTableSelections(), allContexts);
                 }
-                if (repairedSameHourRepeats || migratedLegacyTimetable || activityRepairs) {
+                if (repairedSameHourRepeats || migratedLegacyTimetable || activityRepairs || projectStageTwoRepairs) {
                     saveTimeTableData();
                 }
             } catch (error) {
@@ -9082,6 +9093,115 @@ const savedSelections = getTimeTableSelections();
                     cells[index + 1].style.display = 'none';
                 });
             });
+        }
+
+        function enforceR22FourTwoProjectStageTwoSchedule(context) {
+            if (!isR22FourTwoContext(context)) {
+                return 0;
+            }
+
+            const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+            const projectPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+            const startPeriod = periodOrder.indexOf(projectPeriods[0]);
+            const slots = context.slots || [];
+            if (startPeriod < 0 || projectPeriods.some(function (period, offset) {
+                return periodOrder[startPeriod + offset] !== period;
+            })) {
+                console.warn('Could not enforce the R22 IV-II Project Stage-II periods: the afternoon periods are unavailable');
+                return 0;
+            }
+
+            const projectSlots = slots.filter(function (slot) {
+                return isProjectStageTwoSubject(slot.value);
+            });
+            const isAlreadyCorrect = days.every(function (day) {
+                const daySlots = projectPeriods.map(function (period) {
+                    return getClassSlot(day, period, slots);
+                });
+                if (daySlots.some(function (slot) { return !slot; })) {
+                    return false;
+                }
+                const cell = getTimeTableSlotCell(daySlots[0]);
+                return isProjectStageTwoSubject(daySlots[0].value) &&
+                    cell && cell.colSpan === projectPeriods.length &&
+                    daySlots.slice(1).every(function (slot) {
+                        const hiddenCell = getTimeTableSlotCell(slot);
+                        return !slot.value.trim() && hiddenCell && hiddenCell.style.display === 'none';
+                    });
+            }) && projectSlots.length === days.length &&
+                projectSlots.every(function (slot) {
+                    return slot.dataset.period === projectPeriods[0] &&
+                        days.indexOf(slot.dataset.day) !== -1;
+                });
+            if (isAlreadyCorrect) {
+                return 0;
+            }
+
+            resetClassTimeTableMerges(slots);
+            const displacedValues = [];
+            slots.forEach(function (slot) {
+                if (isProjectStageTwoSubject(slot.value)) {
+                    slot.value = '';
+                    return;
+                }
+                if (projectPeriods.indexOf(slot.dataset.period) !== -1 && slot.value.trim()) {
+                    displacedValues.push(slot.value.trim());
+                    slot.value = '';
+                }
+            });
+
+            let relocatedCount = 0;
+            displacedValues.forEach(function (value) {
+                const subjectKey = normalizeSubjectNameForSchedule(getComparableSubjectValue(value));
+                const target = slots.find(function (slot) {
+                    if (getSlotPeriodIndex(slot) >= startPeriod || slot.value.trim()) {
+                        return false;
+                    }
+                    const alreadyOnDay = slots.some(function (candidate) {
+                        return candidate.dataset.day === slot.dataset.day &&
+                            isVisibleFilledClassSlot(candidate) &&
+                            normalizeSubjectNameForSchedule(getComparableSubjectValue(candidate.value)) === subjectKey;
+                    });
+                    return !alreadyOnDay;
+                });
+                if (target) {
+                    target.value = value;
+                    relocatedCount += 1;
+                } else {
+                    console.warn('Could not relocate a class from an R22 IV-II Project Stage-II period:', value);
+                }
+            });
+
+            days.forEach(function (day) {
+                const firstSlot = getClassSlot(day, projectPeriods[0], slots);
+                if (firstSlot) {
+                    firstSlot.value = 'Project Stage-II';
+                } else {
+                    console.warn('Could not place R22 IV-II Project Stage-II on', day);
+                }
+            });
+            restoreClassLabMergesFromValues(slots);
+            days.forEach(function (day) {
+                const daySlots = projectPeriods.map(function (period) {
+                    return getClassSlot(day, period, slots);
+                });
+                if (daySlots.some(function (slot) { return !slot; })) {
+                    return;
+                }
+                const firstCell = getTimeTableSlotCell(daySlots[0]);
+                if (!firstCell) {
+                    return;
+                }
+                firstCell.colSpan = projectPeriods.length;
+                firstCell.classList.add('lab-merged-cell');
+                daySlots[0].classList.add('lab-merged-slot');
+                daySlots.slice(1).forEach(function (slot) {
+                    slot.value = '';
+                    getTimeTableSlotCell(slot).style.display = 'none';
+                });
+            });
+
+            return 1 + relocatedCount;
         }
 
         function getClassSlot(day, period, slots) {
@@ -10635,6 +10755,21 @@ const savedSelections = getTimeTableSelections();
                     placedHours: 0
                 });
             });
+            if (isR22FourTwoContext(context) && !Array.from(assignmentMap.values()).some(function (assignment) {
+                return isProjectStageTwoSubject(assignment.subjectName || assignment.displayName);
+            })) {
+                assignmentMap.set('PROJECT STAGE-II', {
+                    selection: null,
+                    subjectName: 'Project Stage-II',
+                    displayName: 'Project Stage-II',
+                    facultyKey: '',
+                    labRoomNumber: '',
+                    isLab: false,
+                    isActivity: true,
+                    targetHours: 18,
+                    placedHours: 0
+                });
+            }
             if (isR22ThreeTwoITContext(context)) {
                 ['SPORTS', 'LIBRARY'].forEach(function (label) {
                     if (!assignmentMap.has(label)) {
@@ -11524,7 +11659,7 @@ const savedSelections = getTimeTableSelections();
                 if (dailySlots.some(function (slots, index) {
                     return slots.some(function (slot) {
                         return !slot || !slotFree(days[index], getSlotPeriodIndex(slot));
-                    }) || facultyClashes(days[index], startPeriod, duration, assignment.facultyKey);
+                    });
                 })) {
                     return false;
                 }
@@ -11772,10 +11907,9 @@ const savedSelections = getTimeTableSelections();
                 sports.length === 1 && targetOf(sports[0]) === 1 &&
                 assignments.reduce(function (total, assignment) { return total + targetOf(assignment); }, 0) === 36;
 
-            if (isFourthYearSecondSem && !hasRequiredFourthYearLoad) {
-                return null;
-            }
-            if (hasRequiredFourthYearLoad && !placeProjectStageTwoEveryDay(projectStageTwoAssignments[0])) {
+            if (isFourthYearSecondSem &&
+                (projectStageTwoAssignments.length !== 1 || !placeProjectStageTwoEveryDay(projectStageTwoAssignments[0]))) {
+                console.warn('Could not place all six R22 IV-II Project Stage-II afternoon blocks');
                 return { counts: counts, labMergedCount: labMergedCount, totalHours: totalHours };
             }
             if (requiresMorningTheoryCoverage(context)) {
@@ -11858,6 +11992,9 @@ const savedSelections = getTimeTableSelections();
                 });
             } else {
                 otherActivities.forEach(function (assignment, idx) {
+                    if (isFourthYearSecondSem && isProjectStageTwoSubject(assignment.subjectName || assignment.displayName)) {
+                        return;
+                    }
                     placeSingleHours(assignment, targetOf(assignment), idx);
                 });
             }
@@ -13035,7 +13172,9 @@ const savedSelections = getTimeTableSelections();
                      summary.contexts.push({
                          label: context.label,
                          hours: contextHours,
-                         requiredHours: isR22ThreeTwoAIMLContext(context) ? 36 : (getRequiredHourSummary(contextSelections, context).totalHours || 36)
+                         requiredHours: isR22ThreeTwoAIMLContext(context) || isR22FourTwoContext(context)
+                             ? 36
+                             : (getRequiredHourSummary(contextSelections, context).totalHours || 36)
                      });
                      summary.labMergedCount += generated.labMergedCount || 0;
                      summary.totalHours += contextHours;
