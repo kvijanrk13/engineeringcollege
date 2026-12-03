@@ -10499,12 +10499,18 @@ const savedSelections = getTimeTableSelections();
             selections = normalizeSubjectSelections(selections === undefined ? getTimeTableSelections() : selections);
             const contexts = [];
             const seen = new Set();
+            const primarySpec = primaryFixedTimeTableSpec;
+            const primaryYear = primarySpec.year;
+            const primarySemester = primarySpec.semester;
+            const primaryBranch = primarySpec.branch;
+            const primaryRegulation = primarySpec.regulation;
+            const primarySection = primarySpec.section;
+            const primarySelectionKey = [
+                primaryRegulation,
+                getClassContextKey(primaryYear, primarySemester, primaryBranch),
+                getSectionContextValue(primarySection, primaryBranch)
+            ].filter(Boolean).join('|');
             getAllClassContextsFromSelections(selections).forEach(function (selectedContext) {
-                const primarySelectionKey = [
-                    primaryRegulation,
-                    getClassContextKey(primaryYear, primarySemester, primaryBranch),
-                    getSectionContextValue(primarySection, primaryBranch)
-                ].filter(Boolean).join('|');
                 if (selectedContext.selectionKey === primarySelectionKey) {
                     selectedContext.slots = timeTableSlots;
                     selectedContext.slotSelector = '.timetable-slot';
@@ -10535,13 +10541,6 @@ const savedSelections = getTimeTableSelections();
                     contexts.push(selectedContext);
                 }
             });
-            const primarySpec = primaryFixedTimeTableSpec;
-            const primaryYear = primarySpec.year;
-            const primarySemester = primarySpec.semester;
-            const primaryBranch = primarySpec.branch;
-            const primaryRegulation = primarySpec.regulation;
-            const primarySection = primarySpec.section;
-
             function addContext(context) {
                 if (!context.selectionKey || seen.has(context.selectionKey)) {
                     return false;
@@ -10552,11 +10551,6 @@ const savedSelections = getTimeTableSelections();
                 return true;
             }
 
-            const primarySelectionKey = [
-                primaryRegulation,
-                getClassContextKey(primaryYear, primarySemester, primaryBranch),
-                getSectionContextValue(primarySection, primaryBranch)
-            ].filter(Boolean).join('|');
             const hasPrimarySelection = selections.some(function (selection) {
                 return getSelectionContextKey(selection) === primarySelectionKey;
             });
