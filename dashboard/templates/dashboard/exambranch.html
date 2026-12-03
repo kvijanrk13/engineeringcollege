@@ -8872,6 +8872,9 @@ const savedSelections = getTimeTableSelections();
                 return '';
             }
             const normalizedTrimmedName = normalizeSubjectNameForSchedule(trimmedName);
+            if (normalizedTrimmedName === 'ORGANIZATIONAL BEHAVIOR') {
+                return 'OB';
+            }
             if (
                 normalizedTrimmedName.includes('INDUSTRIAL ORIENTED MINI PROJECT') &&
                 normalizedTrimmedName.includes('INTERNSHIP') &&
@@ -10904,12 +10907,18 @@ const savedSelections = getTimeTableSelections();
                 const isProjectStageTwo = isR22FourTwo && isProjectStageTwoSubject(subjectName);
                 const isFourTwoSeminar = isR22FourTwo &&
                     normalizeSubjectNameForSchedule(displayName) === 'SEMINAR';
+                const isR22FourTwoITOB = isR22FourTwoITContext(context) &&
+                    (normalizeClassValue(selection.subjectCode || '') === 'IT801PC' ||
+                        normalizeSubjectNameForSchedule(displayName) === 'OB' ||
+                        normalizeSubjectNameForSchedule(displayName) === 'ORGANIZATIONAL BEHAVIOR');
                 const isThreeTwoSeminar = (isR22ThreeTwoAIML && isR22ThreeTwoAIMLSeminar(displayName)) ||
                     (isR22ThreeTwoIT && normalizeSubjectNameForSchedule(displayName) === 'SEMINAR');
-                const isActivity = isR22ThreeTwoIT
+                const isActivity = isR22FourTwoITOB
+                    ? false
+                    : (isR22ThreeTwoIT
                     ? /^(SPORTS|LIBRARY|MENTORING|SEMINAR)$/i.test(displayName)
                     : (/^(SPORTS|LIBRARY|MENTORING|EVS\/IKS|VEGS)$/i.test(displayName) ||
-                        isThreeTwoSeminar || isProjectStageTwo || isFourTwoSeminar);
+                        isThreeTwoSeminar || isProjectStageTwo || isFourTwoSeminar));
                 const isInternship = (isR22ThreeTwoIT &&
                     isR22ThreeTwoITInternship(context, selection.subjectCode, subjectName)) ||
                     normalizeSubjectNameForSchedule(selection.subjectCode || '') === 'CS606PW' ||
@@ -10925,7 +10934,7 @@ const savedSelections = getTimeTableSelections();
                     isLab: isLab,
                     isActivity: isActivity,
                     targetHours: isInternship ? 2 : (isLab ? 2 : (isR22FourTwo
-                        ? (isProjectStageTwo ? 18 : (isFourTwoSeminar ? 3 : (isActivity ? 1 : 4)))
+                        ? (isProjectStageTwo ? 18 : (isFourTwoSeminar ? 3 : (isR22FourTwoITOB ? 4 : (isActivity ? 1 : 4))))
                         : (isR22ThreeTwoAIML && isActivity ? 1 : (isR25TwoTwo
                             ? (isR25TwoTwoIT && /^(VEGS|NJRJDU)$/i.test(displayName) ? 2 :
                                 (isActivity ? 1 : (/^(SPORTS|LIBRARY)$/i.test(displayName) ? 1 : 4)))
