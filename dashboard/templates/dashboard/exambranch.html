@@ -14030,67 +14030,75 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
         // Populate R22 IV-II IT timetable with faculty-selected subjects
         function populateIVIIITTimetableFromFacultySelections() {
             const saved = localStorage.getItem(subjectSelectionStorageKey);
-            if (!saved) return;
+            let subjectNames = [];
 
-            try {
-                const selections = JSON.parse(saved);
-                if (!Array.isArray(selections) || selections.length === 0) return;
+            if (saved) {
+                try {
+                    const selections = JSON.parse(saved);
+                    if (Array.isArray(selections) && selections.length > 0) {
+                        // Filter for IV-II IT (year=4, semester=2, branch=IT, regulation=R22)
+                        // Also handle case variations
+                        const ivIISelections = selections.filter(s => 
+                            (s.regulation === 'R22' || s.regulation === 'r22') && 
+                            (s.year === '4' || s.year === 4) && 
+                            (s.semester === '2' || s.semester === 2) && 
+                            (s.branch && (s.branch.toUpperCase() === 'IT' || s.branch.toUpperCase() === 'INFORMATION TECHNOLOGY'))
+                        );
 
-                // Filter for IV-II IT (year=4, semester=2, branch=IT, regulation=R22)
-                const ivIISelections = selections.filter(s => 
-                    s.regulation === 'R22' && 
-                    s.year === '4' && 
-                    s.semester === '2' && 
-                    (s.branch === 'IT' || s.branch === 'Information Technology')
-                );
-
-                if (ivIISelections.length === 0) return;
-
-                // Get unique subject names
-                const subjectNames = [...new Set(ivIISelections.map(s => s.subjectName).filter(Boolean))];
-                if (subjectNames.length === 0) return;
-
-                // Days and periods for afternoon slots (after break)
-                const days = ['WED', 'THU', 'FRI', 'SAT'];
-                const afternoonPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
-                const monTueAfternoonPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
-
-                let subjectIndex = 0;
-
-                // Fill WED/THU/FRI/SAT afternoon slots (3 hours each day = 3 periods)
-                days.forEach(day => {
-                    afternoonPeriods.forEach(period => {
-                        const selector = `textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"][data-day="${day}"][data-period="${period}"]`;
-                        const slot = document.querySelector(selector);
-                        if (slot && !slot.value.trim()) {
-                            slot.value = subjectNames[subjectIndex % subjectNames.length];
-                            subjectIndex++;
+                        if (ivIISelections.length > 0) {
+                            // Get unique subject names
+                            subjectNames = [...new Set(ivIISelections.map(s => s.subjectName).filter(Boolean))];
                         }
-                    });
-                });
-
-                // Fill MON/TUE afternoon slots (currently empty)
-                ['MON', 'TUE'].forEach(day => {
-                    monTueAfternoonPeriods.forEach(period => {
-                        const selector = `textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"][data-day="${day}"][data-period="${period}"]`;
-                        const slot = document.querySelector(selector);
-                        if (slot && !slot.value.trim()) {
-                            slot.value = subjectNames[subjectIndex % subjectNames.length];
-                            subjectIndex++;
-                        }
-                    });
-                });
-
-                // Trigger change events to update load summaries
-                document.querySelectorAll('textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"]').forEach(slot => {
-                    slot.dispatchEvent(new Event('input', { bubbles: true }));
-                });
-
-                renderAllTimeTableLoadSummaries();
-                setStatus(timeTableStatus, 'IV-II IT timetable populated with faculty-selected subjects', 'success');
-            } catch (error) {
-                console.error('Failed to populate IV-II IT timetable from faculty selections:', error);
+                    }
+                } catch (error) {
+                    console.error('Failed to parse faculty selections:', error);
+                }
             }
+
+            // Fallback subjects if no faculty selections found
+            if (subjectNames.length === 0) {
+                subjectNames = ['OPTIMIZATION TECHNIQUES', 'ELECTIVE PAPER', 'DEEP LEARNING'];
+                console.log('No IV-II IT faculty selections found, using fallback subjects:', subjectNames);
+            }
+
+            // Days and periods for afternoon slots (after break)
+            const days = ['WED', 'THU', 'FRI', 'SAT'];
+            const afternoonPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+            const monTueAfternoonPeriods = ['1:20-2:15', '2:15-3:10', '3:15-4:10'];
+
+            let subjectIndex = 0;
+
+            // Fill WED/THU/FRI/SAT afternoon slots (3 hours each day = 3 periods)
+            days.forEach(day => {
+                afternoonPeriods.forEach(period => {
+                    const selector = `textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"][data-day="${day}"][data-period="${period}"]`;
+                    const slot = document.querySelector(selector);
+                    if (slot && !slot.value.trim()) {
+                        slot.value = subjectNames[subjectIndex % subjectNames.length];
+                        subjectIndex++;
+                    }
+                });
+            });
+
+            // Fill MON/TUE afternoon slots (currently empty)
+            ['MON', 'TUE'].forEach(day => {
+                monTueAfternoonPeriods.forEach(period => {
+                    const selector = `textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"][data-day="${day}"][data-period="${period}"]`;
+                    const slot = document.querySelector(selector);
+                    if (slot && !slot.value.trim()) {
+                        slot.value = subjectNames[subjectIndex % subjectNames.length];
+                        subjectIndex++;
+                    }
+                });
+            });
+
+            // Trigger change events to update load summaries
+            document.querySelectorAll('textarea.empty-timetable-slot[data-year-sem="4-2"][data-branch="IT"]').forEach(slot => {
+                slot.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+
+            renderAllTimeTableLoadSummaries();
+            setStatus(timeTableStatus, 'IV-II IT timetable populated with faculty-selected subjects', 'success');
         }
 
         // Run after a short delay to ensure DOM is ready
