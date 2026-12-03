@@ -7723,10 +7723,48 @@ const savedSelections = getTimeTableSelections();
             try {
                 const payload = JSON.parse(saved);
                 const repairedSameHourRepeats = setTimeTablePayload(payload);
+             const selectedContexts = getClassTimeTableContexts(getTimeTableSelections());
+             const selectedContextsNeedingRepair = selectedContexts.filter(function (context) {
+                 const assignments = buildClassAssignments(getSelectionsForClassContext(getTimeTableSelections(), context), context);
+                 if (!assignments.length) return false;
+                 const scheduledLabels = new Set((context.slots || []).map(function (slot) {
+                     return getScheduleCourseKey(slot.value || '');
+                 }).filter(Boolean));
+                 const hasMissingTheory = assignments.some(function (assignment) {
+                     return !assignment.isLab && !assignment.isActivity &&
+                         !scheduledLabels.has(getScheduleCourseKey(assignment.displayName || assignment.subjectName));
+                 });
+                 if (!hasMissingTheory) return false;
+                 const wasIntentionallyClearedAIMLSection = aiMlSectionResetPending && isR22ThreeTwoAIMLContext(context) &&
+                     ['A', 'B'].includes(normalizeClassValue(context.section));
+                 return !wasIntentionallyClearedAIMLSection;
+             });
+             const savedTheorySubjectsMissing = selectedContextsNeedingRepair.length > 0;
+             if (savedTheorySubjectsMissing) {
+                 selectedContextsNeedingRepair.forEach(function (context) {
+                     resetClassTimeTableMerges(context.slots);
+                     (context.slots || []).forEach(function (slot) { slot.value = ''; });
+                 });
+                 const facultyOccupancyMap = createFacultyOccupancyMap();
+                 const labRoomOccupancyMap = createLabRoomOccupancyMap();
+                 prePopulateOccupancyMapsFromExistingData(facultyOccupancyMap, labRoomOccupancyMap);
+                 selectedContextsNeedingRepair.forEach(function (context) {
+                     generateClassTimeTableSlotsForContext(
+                         context,
+                         getSelectionsForClassContext(getTimeTableSelections(), context),
+                         facultyOccupancyMap,
+                         labRoomOccupancyMap
+                     );
+                     prePopulateOccupancyMapsFromExistingData(facultyOccupancyMap, labRoomOccupancyMap);
+                 });
+                 syncIndividualTimeTablesWithMainTables(getTimeTableSelections(), getAllSavedClassContexts());
+                 saveTimeTableData();
+             }
                 setStatus(
                     timeTableStatus,
                     'Timetable loaded from ' + formatSavedTime(payload.savedAt) +
-                    (repairedSameHourRepeats || migratedLegacyTimetable ? '; timetable clashes were corrected' : ''),
+                 (savedTheorySubjectsMissing ? '; selected subjects were restored' :
+                     (repairedSameHourRepeats || migratedLegacyTimetable ? '; timetable clashes were corrected' : '')),
                     'success'
                 );
                 const loadedContexts = getClassTimeTableContexts(getTimeTableSelections());
@@ -8676,7 +8714,14 @@ const savedSelections = getTimeTableSelections();
                 '2512302',
                 '2504311',
                 '2505308',
+                '2505309',
+                '2505310',
+                '2505311',
+                '2512303',
                 '2599302',
+                'AM604PC',
+                'AM605PC',
+                'AE606HS',
                 'CS507PC',
                 'IT705PC',
                 'AM705PC'
@@ -9010,6 +9055,7 @@ const savedSelections = getTimeTableSelections();
         function isLaboratorySubject(subjectName) {
             return /\b(lab|laboratory)\b/i.test(subjectName || '') ||
                 /\bes\s*lab\b|\bdm\s*lab\b|\bcd\s*lab\b|flutter\s*lab|\bsdc\s*lab\b/i.test(subjectName || '') ||
+                /\b(practical|practice)\b/i.test(subjectName || '') ||
                 /skill development course|ui design flutter|project\s*stage\s*[-–]?\s*i\b|project\s*stage\s*1\b/i.test(subjectName || '') ||
                 /\biompi\b/i.test(subjectName || '');
         }
@@ -9022,10 +9068,16 @@ const savedSelections = getTimeTableSelections();
             const comparableName = getComparableSubjectValue(subjectName || '');
             const label = comparableName.split(' - ').pop().trim();
             const normalizedName = normalizeSubjectNameForSchedule(label);
+            const normalizedCode = normalizeClassValue(String(subjectName || '').split(' - ')[0] || '');
+            const labSubjectCodes = new Set([
+                'IT504PC', 'IT505PC', 'IT532PE', '2512302', '2505405', '2504311',
+                '2505308', '2505309', '2505310', '2505311', '2512303', '2599302',
+                'AM604PC', 'AM605PC', 'AE606HS', 'CS507PC', 'IT705PC', 'AM705PC'
+            ]);
             const roomMatch = String(subjectName || '').match(/\(\s*ROOM:\s*([^)]+)\)/i);
             const isRoomAssignedSoftwareEngineeringLab = normalizedName === 'SE' && roomMatch &&
                 normalizeClassValue(roomMatch[1]) === 'D-314';
-            return isLaboratorySubject(comparableName) || isLaboratorySubject(label) ||
+            return labSubjectCodes.has(normalizedCode) || isLaboratorySubject(comparableName) || isLaboratorySubject(label) ||
                 Boolean(isRoomAssignedSoftwareEngineeringLab) ||
                 normalizedName === 'INT' || normalizedName === 'INTERNSHIP' || normalizedName.indexOf('INTERNSHIP') !== -1;
         }
