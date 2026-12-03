@@ -2237,6 +2237,7 @@ Exam Branch
                             </table>
                         </div>
                     </div>
+                    <div id="additionalTimeTablesContainer">
                     <div class="exam-table-wrap mb-4 timetable-load-summary-wrap">
                         <table class="table exam-table time-table-load-summary align-middle mb-0">
                             <thead>
@@ -2359,6 +2360,7 @@ Exam Branch
                         </div>
                     </div>
                     {% endfor %}
+                    </div>
 
                     <div id="individualTimeTableContainer">
                         <div class="exam-card mb-4" data-individual-timetable-card>
@@ -2735,14 +2737,14 @@ Exam Branch
                     const semester = yearSem[1] || '';
                     const branch = tableData.branch || 'IT';
                     const section = tableData.section || '';
-                    const allowedSpec = allowedGeneratedClassContexts.find(function (spec) {
-                        return spec.year === normalizeAcademicLevelValue(year) &&
-                            spec.semester === normalizeAcademicLevelValue(semester) &&
-                            spec.branch === normalizeClassValue(branch) &&
-                            (!shouldUseSectionContext(branch) || spec.section === getSectionContextValue(section, branch));
+                    const savedSelection = getStoredSubjectSelections().find(function (selection) {
+                        return normalizeAcademicLevelValue(selection.year) === normalizeAcademicLevelValue(year) &&
+                            normalizeAcademicLevelValue(selection.semester) === normalizeAcademicLevelValue(semester) &&
+                            normalizeBranchValue(selection.branch) === normalizeBranchValue(branch) &&
+                            (!shouldUseSectionContext(branch) || getSectionContextValue(selection.section, branch) === getSectionContextValue(section, branch));
                     });
-                    const effectiveRegulation = allowedSpec ? allowedSpec.regulation : 'R22';
-                    const effectiveSection = allowedSpec ? allowedSpec.section : getSectionContextValue(section, branch);
+                    const effectiveRegulation = normalizeClassValue((savedSelection && savedSelection.regulation) || 'R22');
+                    const effectiveSection = getSectionContextValue(section || (savedSelection && savedSelection.section), branch);
                     const selectionKey = [
                         effectiveRegulation,
                         getClassContextKey(year, semester, branch),
@@ -10388,7 +10390,79 @@ const savedSelections = getTimeTableSelections();
             }
         }
 
+        function createClassTimeTableCard(context) {
+            const container = document.getElementById('additionalTimeTablesContainer');
+            if (!container) return null;
+            const existing = Array.from(container.querySelectorAll('[data-empty-timetable-card]')).find(function (card) {
+                const yearSem = String(card.dataset.yearSem || '').split('-');
+                return normalizeAcademicLevelValue(yearSem[0]) === normalizeAcademicLevelValue(context.year) &&
+                    normalizeAcademicLevelValue(yearSem[1]) === normalizeAcademicLevelValue(context.semester) &&
+                    normalizeBranchValue(card.dataset.branch) === normalizeBranchValue(context.branch) &&
+                    getSectionContextValue(card.dataset.section, context.branch) === getSectionContextValue(context.section, context.branch);
+            });
+            if (existing) return existing;
+
+            const card = document.createElement('div');
+            card.className = 'exam-card mb-4';
+            card.dataset.emptyTimetableCard = '';
+            card.dataset.yearSem = normalizeAcademicLevelValue(context.year) + '-' + normalizeAcademicLevelValue(context.semester);
+            card.dataset.branch = context.branch;
+            card.dataset.section = context.section || '';
+            const header = document.createElement('div');
+            header.className = 'd-flex justify-content-between align-items-start gap-3 flex-wrap mb-3';
+            const title = document.createElement('h3');
+            title.className = 'card-title mb-1';
+            title.textContent = context.label + ' Time Table';
+            header.appendChild(title);
+            card.appendChild(header);
+            const responsive = document.createElement('div');
+            responsive.className = 'table-responsive';
+            const table = document.createElement('table');
+            table.className = 'table exam-table time-table-grid align-middle mb-0';
+            const head = document.createElement('thead');
+            const heading = document.createElement('tr');
+            ['Day'].concat(periodOrder).forEach(function (period) {
+                const cell = document.createElement('th');
+                cell.textContent = period;
+                heading.appendChild(cell);
+            });
+            head.appendChild(heading);
+            table.appendChild(head);
+            const body = document.createElement('tbody');
+            ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].forEach(function (day) {
+                const row = document.createElement('tr');
+                const dayCell = document.createElement('td');
+                dayCell.textContent = day;
+                row.appendChild(dayCell);
+                periodOrder.forEach(function (period) {
+                    const cell = document.createElement('td');
+                    if (period === '12:40-1:20') {
+                        cell.className = 'break-slot';
+                        cell.textContent = 'Break';
+                    } else {
+                        const slot = document.createElement('textarea');
+                        slot.className = 'form-control empty-timetable-slot';
+                        slot.dataset.yearSem = card.dataset.yearSem;
+                        slot.dataset.branch = context.branch;
+                        slot.dataset.section = context.section || '';
+                        slot.dataset.day = day;
+                        slot.dataset.period = period;
+                        cell.appendChild(slot);
+                    }
+                    row.appendChild(cell);
+                });
+                body.appendChild(row);
+            });
+            table.appendChild(body);
+            responsive.appendChild(table);
+            card.appendChild(responsive);
+            container.appendChild(card);
+            emptyTimeTableCards.push(card);
+            return card;
+        }
+
         function getClassTimeTableContexts(selections) {
+            selections = normalizeSubjectSelections(selections === undefined ? getTimeTableSelections() : selections);
             const contexts = [];
             const seen = new Set();
             const primarySpec = primaryFixedTimeTableSpec;
@@ -10399,7 +10473,7 @@ const savedSelections = getTimeTableSelections();
             const primarySection = primarySpec.section;
 
             function addContext(context) {
-                if (!context.selectionKey || seen.has(context.selectionKey) || !isAllowedGeneratedClassContext(context)) {
+                if (!context.selectionKey || seen.has(context.selectionKey)) {
                     return false;
                 }
                 seen.add(context.selectionKey);
@@ -10441,13 +10515,19 @@ const savedSelections = getTimeTableSelections();
                         spec.branch === normalizeClassValue(branch) &&
                         (!shouldUseSectionContext(branch) || spec.section === cardSection);
                 }) || null;
-                if (!allowedSpec) {
-                    card.style.display = 'none';
-                    return;
-                }
-                const matchingSelection = findSelectionForClass(selections, year, semester, branch, allowedSpec.regulation, allowedSpec.section);
-                const regulation = allowedSpec.regulation;
-                const section = allowedSpec.section || (matchingSelection ? (matchingSelection.section || 'A') : '');
+                const matchingSelection = findSelectionForClass(selections, year, semester, branch,
+                    allowedSpec ? allowedSpec.regulation : 'R22', cardSection);
+                const matchingSavedSelection = (selections || []).find(function (selection) {
+                    return normalizeAcademicLevelValue(selection.year) === normalizeAcademicLevelValue(year) &&
+                        normalizeAcademicLevelValue(selection.semester) === normalizeAcademicLevelValue(semester) &&
+                        normalizeBranchValue(selection.branch) === normalizeBranchValue(branch) &&
+                        (!shouldUseSectionContext(branch) || getSectionContextValue(selection.section, branch) === cardSection);
+                });
+                const regulation = (allowedSpec && allowedSpec.regulation) ||
+                    (matchingSavedSelection && matchingSavedSelection.regulation) || 'R22';
+                const section = shouldUseSectionContext(branch)
+                    ? cardSection || (matchingSelection ? matchingSelection.section : 'A')
+                    : '';
                 const added = addContext({
                     key: getClassContextKey(year, semester, branch),
                     selectionKey: [
@@ -10471,6 +10551,43 @@ const savedSelections = getTimeTableSelections();
                 card.style.display = added ? '' : 'none';
             });
 
+            getAllClassContextsFromSelections(selections).forEach(function (selectedContext) {
+                if (seen.has(selectedContext.selectionKey)) return;
+                let card = emptyTimeTableCards.find(function (candidate) {
+                    const yearSem = String(candidate.dataset.yearSem || '').split('-');
+                    return normalizeAcademicLevelValue(yearSem[0]) === normalizeAcademicLevelValue(selectedContext.year) &&
+                        normalizeAcademicLevelValue(yearSem[1]) === normalizeAcademicLevelValue(selectedContext.semester) &&
+                        normalizeBranchValue(candidate.dataset.branch) === normalizeBranchValue(selectedContext.branch) &&
+                        getSectionContextValue(candidate.dataset.section, selectedContext.branch) === selectedContext.section;
+                });
+                if (!card) card = createClassTimeTableCard(selectedContext);
+                if (card) {
+                    selectedContext.slots = Array.from(card.querySelectorAll('.empty-timetable-slot'));
+                    selectedContext.slotSelector = '.empty-timetable-slot';
+                    selectedContext.titleElement = card.querySelector('.card-title');
+                    card.style.display = '';
+                }
+                addContext(selectedContext);
+            });
+
+            getAllClassContextsFromSelections(selections).forEach(function (selectedContext) {
+                if (seen.has(selectedContext.selectionKey)) return;
+                const matchingCard = emptyTimeTableCards.find(function (card) {
+                    const yearSem = String(card.dataset.yearSem || '').split('-');
+                    return normalizeAcademicLevelValue(yearSem[0]) === normalizeAcademicLevelValue(selectedContext.year) &&
+                        normalizeAcademicLevelValue(yearSem[1]) === normalizeAcademicLevelValue(selectedContext.semester) &&
+                        normalizeBranchValue(card.dataset.branch) === normalizeBranchValue(selectedContext.branch) &&
+                        (!shouldUseSectionContext(selectedContext.branch) ||
+                            getSectionContextValue(card.dataset.section, selectedContext.branch) === selectedContext.section);
+                });
+                if (matchingCard) {
+                    selectedContext.slots = Array.from(matchingCard.querySelectorAll('.empty-timetable-slot'));
+                    selectedContext.slotSelector = '.empty-timetable-slot';
+                    selectedContext.titleElement = matchingCard.querySelector('.card-title');
+                }
+                addContext(selectedContext);
+            });
+
             return contexts;
         }
 
@@ -10486,15 +10603,8 @@ const savedSelections = getTimeTableSelections();
                     const semester = selection.semester || '2';
                     const branch = selection.branch || 'IT';
                     const section = selection.section || '';
-                    const allowedSpec = allowedGeneratedClassContexts.find(function (spec) {
-                        return spec.regulation === regulation &&
-                            spec.year === normalizeAcademicLevelValue(year) &&
-                            spec.semester === normalizeAcademicLevelValue(semester) &&
-                            spec.branch === normalizeClassValue(branch) &&
-                            (!shouldUseSectionContext(branch) || spec.section === getSectionContextValue(section, branch));
-                    });
-                    const effectiveRegulation = allowedSpec ? allowedSpec.regulation : regulation;
-                    const effectiveSection = allowedSpec ? allowedSpec.section : getSectionContextValue(section, branch);
+                    const effectiveRegulation = normalizeClassValue(regulation || 'R22');
+                    const effectiveSection = getSectionContextValue(section, branch);
                     contextMap.set(contextKey, {
                         key: getClassContextKey(year, semester, branch),
                         selectionKey: contextKey,
