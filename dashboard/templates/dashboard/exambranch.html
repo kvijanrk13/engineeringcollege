@@ -13191,10 +13191,7 @@ const savedSelections = getTimeTableSelections();
                    repairSummary.labRoomConflicts += finalResourceRepairs.labRoom;
                    repairSummary.facultyConflicts += finalResourceRepairs.faculty;
 repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts, selections);
-                    // Fixed plans already applied before generation; just sync if needed
-                    if (classContexts.some(isR22ThreeTwoAIMLContext)) {
-                        syncIndividualTimeTablesWithMainTables(selections, classContexts);
-                    }
+                    syncIndividualTimeTablesWithMainTables(selections, classContexts);
                     classGeneration.contexts.forEach(function (contextSummary, index) {
                        contextSummary.hours = countClassContextHours(classContexts[index]);
                    });
