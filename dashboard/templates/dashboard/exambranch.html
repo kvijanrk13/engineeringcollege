@@ -3201,6 +3201,11 @@ Exam Branch
             return stripLabRoomSuffix(value);
         }
 
+        function getScheduleCourseKey(value) {
+            const parts = String(getComparableSubjectValue(value) || '').split(' - ');
+            return normalizeSubjectNameForSchedule(getShortSubjectLabel(parts[parts.length - 1] || ''));
+        }
+
         function normalizeTimeTableDisplayValue(value) {
             const rawValue = String(value || '').trim();
             if (!rawValue) {
@@ -13169,6 +13174,12 @@ const savedSelections = getTimeTableSelections();
             }));
         }
 
+        function individualScheduleLabelMatches(labels, value) {
+            const courseKey = getScheduleCourseKey(value);
+            const rawKey = normalizeSubjectNameForSchedule(getComparableSubjectValue(value));
+            return labels.has(courseKey) || labels.has(rawKey);
+        }
+
         function populateIndividualCardFromClassSchedule(card, schedule, classContexts) {
             let filledHours = 0;
 
@@ -13196,7 +13207,7 @@ const savedSelections = getTimeTableSelections();
 
                 context.slots.forEach(function (classSlot) {
                     const subjectName = (classSlot.value || '').trim();
-                    if (!subjectName || !normalizedLabels.has(normalizeSubjectNameForSchedule(getComparableSubjectValue(subjectName)))) {
+                    if (!subjectName || !individualScheduleLabelMatches(normalizedLabels, subjectName)) {
                         return;
                     }
 
