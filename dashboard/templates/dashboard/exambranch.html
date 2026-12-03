@@ -12803,6 +12803,10 @@ const savedSelections = getTimeTableSelections();
 
         function getScheduleLabelsForSelection(selection) {
             const labels = getScheduleLabelsForSubjectName(selection.subjectName || '');
+            const shortLabel = getShortSubjectLabel(selection.subjectName || '');
+            if (shortLabel && !labels.includes(shortLabel)) {
+                labels.push(shortLabel);
+            }
             const code = normalizeClassValue(selection.subjectCode || '');
             const facultyName = normalizeSubjectNameForSchedule(selection.facultyName || '');
             const compactFacultyName = facultyName.replace(/[^A-Z0-9]/g, '');
