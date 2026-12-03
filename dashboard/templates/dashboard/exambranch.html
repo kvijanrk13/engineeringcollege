@@ -10598,13 +10598,13 @@ const savedSelections = getTimeTableSelections();
                 const regulation = (matchingSavedSelection && matchingSavedSelection.regulation) ||
                     (allowedSpec && allowedSpec.regulation) || 'R22';
                 if (!matchingSavedSelection) {
-                    card.style.display = 'none';
+                    card.style.display = '';
                     return;
                 }
                 const section = shouldUseSectionContext(branch)
                     ? cardSection || (matchingSelection ? matchingSelection.section : 'A')
                     : '';
-                const added = addContext({
+                addContext({
                     key: getClassContextKey(year, semester, branch),
                     selectionKey: [
                         regulation,
@@ -10624,7 +10624,9 @@ const savedSelections = getTimeTableSelections();
                     titleElement: card.querySelector('.card-title'),
                     isPrimary: false
                 });
-                card.style.display = added ? '' : 'none';
+                // The selection-derived pass may already have registered this context.
+                // Keep its timetable card visible even when addContext returns false.
+                card.style.display = '';
             });
 
             return contexts;
