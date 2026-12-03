@@ -10934,7 +10934,7 @@ const savedSelections = getTimeTableSelections();
                     isLab: isLab,
                     isActivity: isActivity,
                     targetHours: isInternship ? 2 : (isLab ? 2 : (isR22FourTwo
-                        ? (isProjectStageTwo ? 18 : (isFourTwoSeminar ? 3 : (isR22FourTwoITOB ? 4 : (isActivity ? 1 : 4))))
+                        ? (isProjectStageTwo ? 24 : (isFourTwoSeminar ? 3 : (isR22FourTwoITOB ? 4 : (isActivity ? 1 : 4))))
                         : (isR22ThreeTwoAIML && isActivity ? 1 : (isR25TwoTwo
                             ? (isR25TwoTwoIT && /^(VEGS|NJRJDU)$/i.test(displayName) ? 2 :
                                 (isActivity ? 1 : (/^(SPORTS|LIBRARY)$/i.test(displayName) ? 1 : 4)))
@@ -10955,7 +10955,7 @@ const savedSelections = getTimeTableSelections();
                     labRoomNumber: '',
                     isLab: false,
                     isActivity: true,
-                    targetHours: 18,
+                    targetHours: 24,
                     placedHours: 0
                 });
             }
