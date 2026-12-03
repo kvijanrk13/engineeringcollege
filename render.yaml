@@ -8,6 +8,8 @@ databases:
 services:
   - type: web
     name: anrkitdept
+    branch: main
+    autoDeployTrigger: commit
     runtime: python
     pythonVersion: 3.10.11
     buildCommand: ./build.sh
