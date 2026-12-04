@@ -10701,11 +10701,45 @@ const savedSelections = getTimeTableSelections();
                         const cell = getTimeTableSlotCell(slot);
                         return cell && cell.style.display !== 'none' && !slot.value.trim();
                     });
-                    if (!target) {
+                    let availableTarget = target;
+                    if (!availableTarget) {
+                        // A full grid can still be missing a selected theory subject
+                        // when lab merges or legacy data have consumed every cell.
+                        // Relocate one ordinary theory hour to a later blank slot;
+                        // never split or overwrite a merged lab block.
+                        const source = (context.slots || []).find(function (slot) {
+                            const cell = getTimeTableSlotCell(slot);
+                            if (!isVisibleFilledClassSlot(slot) || !cell || cell.colSpan > 1) return false;
+                            const displaced = findClassAssignmentByLabel(
+                                buildClassAssignments(getSelectionsForClassContext(normalizedSelections, context), context),
+                                getComparableSubjectValue(slot.value)
+                            );
+                            return displaced && !displaced.isLab && !displaced.isActivity &&
+                                normalizeSubjectNameForSchedule(displaced.displayName || displaced.subjectName) !== 'SPORTS';
+                        });
+                        if (source) {
+                            availableTarget = (context.slots || []).find(function (slot) {
+                                const cell = getTimeTableSlotCell(slot);
+                                return cell && cell.style.display !== 'none' && !slot.value.trim() &&
+                                    getSlotPeriodIndex(slot) > getSlotPeriodIndex(source);
+                            });
+                            if (!availableTarget) {
+                                availableTarget = (context.slots || []).find(function (slot) {
+                                    const cell = getTimeTableSlotCell(slot);
+                                    return cell && cell.style.display !== 'none' && !slot.value.trim();
+                                });
+                            }
+                            if (availableTarget) {
+                                availableTarget.value = source.value;
+                                source.value = '';
+                            }
+                        }
+                    }
+                    if (!availableTarget) {
                         console.warn('No open timetable period for selected subject', assignment.subjectName, context.label);
                         return;
                     }
-                    target.value = getAssignmentSlotDisplayName(assignment);
+                    availableTarget.value = getAssignmentSlotDisplayName(assignment);
                     added += 1;
                 });
             });
