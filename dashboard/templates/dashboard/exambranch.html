@@ -9510,6 +9510,17 @@ const savedSelections = getTimeTableSelections();
             };
             const projectLabel = getAssignmentSlotDisplayName(projectAssignment);
             const seminarLabel = 'SEMINAR';
+            const projectBlocks = [
+                { day: 'WED', periodIndex: 0 },
+                { day: 'THU', periodIndex: 0 },
+                { day: 'FRI', periodIndex: 0 },
+                { day: 'SAT', periodIndex: 0 },
+                { day: 'WED', periodIndex: 3 },
+                { day: 'THU', periodIndex: 3 }
+            ];
+            const projectSlots = (context.slots || []).filter(function (slot) {
+                return isProjectStageTwoSubject(slot.value);
+            });
             const misplacedMondayTuesdaySubjects = (context.slots || []).filter(function (slot) {
                 if (['MON', 'TUE'].indexOf(slot.dataset.day) === -1 || !slot.value.trim()) {
                     return false;
@@ -9519,26 +9530,22 @@ const savedSelections = getTimeTableSelections();
                     subjectName === normalizeSubjectNameForSchedule(seminarLabel) ||
                     (contextSelections.length && !findClassAssignmentByLabel(assignments, slot.value));
             });
-            const isAlreadyCorrect = projectDays.every(function (day) {
-                // Project Stage-II occupies periods 1-3 and 4-6.
-                for (const p of [0, 3]) {
-                    const slot = getClassSlot(day, periodOrder[p], context.slots);
-                    const cell = getTimeTableSlotCell(slot);
-                    if (!slot || !cell ||
-                        normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) !==
-                        normalizeSubjectNameForSchedule(projectLabel) ||
-                        cell.colSpan !== 3) {
-                        return false;
-                    }
-                    const next1 = getClassSlot(day, periodOrder[p + 1], context.slots);
-                    const next2 = getClassSlot(day, periodOrder[p + 2], context.slots);
-                    if (!next1 || !next2 ||
-                        (next1.value || '').trim() !== '' || (next2.value || '').trim() !== '') {
-                        return false;
-                    }
-                }
-                return true;
-            }) && misplacedMondayTuesdaySubjects.length === 0;
+            const isAlreadyCorrect = projectBlocks.every(function (block) {
+                const slot = getClassSlot(block.day, periodOrder[block.periodIndex], context.slots);
+                const cell = getTimeTableSlotCell(slot);
+                const next1 = getClassSlot(block.day, periodOrder[block.periodIndex + 1], context.slots);
+                const next2 = getClassSlot(block.day, periodOrder[block.periodIndex + 2], context.slots);
+                return slot && cell &&
+                    normalizeSubjectNameForSchedule(getComparableSubjectValue(slot.value)) ===
+                    normalizeSubjectNameForSchedule(projectLabel) && cell.colSpan === 3 &&
+                    next1 && next2 && (next1.value || '').trim() === '' && (next2.value || '').trim() === '';
+            }) && projectSlots.length === projectBlocks.length &&
+                projectSlots.every(function (slot) {
+                    return projectBlocks.some(function (block) {
+                        return slot.dataset.day === block.day &&
+                            slot.dataset.period === periodOrder[block.periodIndex];
+                    });
+                }) && misplacedMondayTuesdaySubjects.length === 0;
             if (isAlreadyCorrect) {
                 return fillClassBlankSlots(context, contextSelections);
             }
@@ -9601,29 +9608,27 @@ const savedSelections = getTimeTableSelections();
                 }
             });
 
-            projectDays.forEach(function (day) {
-                [0, 3].forEach(function (p) {
-                    const slot = getClassSlot(day, periodOrder[p], context.slots);
-                    const next1 = getClassSlot(day, periodOrder[p + 1], context.slots);
-                    const next2 = getClassSlot(day, periodOrder[p + 2], context.slots);
-                    if (slot && next1 && next2) {
-                        slot.value = projectLabel;
-                        next1.value = '';
-                        next2.value = '';
-                        const cell = getTimeTableSlotCell(slot);
-                        const cell1 = getTimeTableSlotCell(next1);
-                        const cell2 = getTimeTableSlotCell(next2);
-                        if (cell && cell1 && cell2) {
-                            cell.colSpan = 3;
-                            cell.classList.add('lab-merged-cell');
-                            slot.classList.add('lab-merged-slot');
-                            next1.classList.add('lab-merged-slot');
-                            next2.classList.add('lab-merged-slot');
-                            cell1.style.display = 'none';
-                            cell2.style.display = 'none';
-                        }
+            projectBlocks.forEach(function (block) {
+                const slot = getClassSlot(block.day, periodOrder[block.periodIndex], context.slots);
+                const next1 = getClassSlot(block.day, periodOrder[block.periodIndex + 1], context.slots);
+                const next2 = getClassSlot(block.day, periodOrder[block.periodIndex + 2], context.slots);
+                if (slot && next1 && next2) {
+                    slot.value = projectLabel;
+                    next1.value = '';
+                    next2.value = '';
+                    const cell = getTimeTableSlotCell(slot);
+                    const cell1 = getTimeTableSlotCell(next1);
+                    const cell2 = getTimeTableSlotCell(next2);
+                    if (cell && cell1 && cell2) {
+                        cell.colSpan = 3;
+                        cell.classList.add('lab-merged-cell');
+                        slot.classList.add('lab-merged-slot');
+                        next1.classList.add('lab-merged-slot');
+                        next2.classList.add('lab-merged-slot');
+                        cell1.style.display = 'none';
+                        cell2.style.display = 'none';
                     }
-                });
+                }
             });
             return reservedSlots.length + relocatedCount + fillClassBlankSlots(context, contextSelections);
         }
@@ -11378,7 +11383,7 @@ const savedSelections = getTimeTableSelections();
                     isLab: isLab,
                     isActivity: isActivity,
                     targetHours: isInternship ? 2 : (isLab ? 2 : (isR22FourTwo
-                        ? (isProjectStageTwo ? 24 : (isFourTwoSeminar ? 3 : (isR22FourTwoITOB ? 4 : (isActivity ? 1 : 4))))
+                        ? (isProjectStageTwo ? 18 : (isFourTwoSeminar ? 3 : (isR22FourTwoITOB ? 4 : (isActivity ? 1 : 4))))
                         : (isR22ThreeTwoAIML && isActivity ? 1 : (isR25TwoTwo
                             ? (isR25TwoTwoIT && /^(VEGS|NJRJDU)$/i.test(displayName) ? 2 :
                                 (isActivity ? 1 : (/^(SPORTS|LIBRARY)$/i.test(displayName) ? 1 : 4)))
@@ -11399,7 +11404,7 @@ const savedSelections = getTimeTableSelections();
                     labRoomNumber: '',
                     isLab: false,
                     isActivity: true,
-                    targetHours: 24,
+                    targetHours: 18,
                     placedHours: 0
                 });
             }
@@ -12316,20 +12321,24 @@ const savedSelections = getTimeTableSelections();
                 return true;
             }
             function placeR22FourTwoITProjectWeek(projectAssignment) {
-                const reservedDays = ['WED', 'THU', 'FRI', 'SAT'];
-                const blockStarts = [0, 3];
-                if (reservedDays.some(function (day) {
-                    return blockStarts.some(function (periodIndex) {
-                        return !slotFree(day, periodIndex) || !slotFree(day, periodIndex + 1) || !slotFree(day, periodIndex + 2);
-                    });
+                const projectBlocks = [
+                    { day: 'WED', periodIndex: 0 },
+                    { day: 'THU', periodIndex: 0 },
+                    { day: 'FRI', periodIndex: 0 },
+                    { day: 'SAT', periodIndex: 0 },
+                    { day: 'WED', periodIndex: 3 },
+                    { day: 'THU', periodIndex: 3 }
+                ];
+                if (projectBlocks.some(function (block) {
+                    return !slotFree(block.day, block.periodIndex) ||
+                        !slotFree(block.day, block.periodIndex + 1) ||
+                        !slotFree(block.day, block.periodIndex + 2);
                 })) {
                     return false;
                 }
 
-                reservedDays.forEach(function (day) {
-                    blockStarts.forEach(function (periodIndex) {
-                        placeMerged(projectAssignment, day, periodIndex, 3);
-                    });
+                projectBlocks.forEach(function (block) {
+                    placeMerged(projectAssignment, block.day, block.periodIndex, 3);
                 });
                 return true;
             }
