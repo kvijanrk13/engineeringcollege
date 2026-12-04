@@ -2056,7 +2056,7 @@ Exam Branch
                             </table>
                         </div>
                         <div class="exam-actions mt-3">
-                            <div class="card-copy mb-0">Generate the Time Table from the available faculties listed above.</div>
+                            <div class="card-copy mb-0">Generate from every faculty listed above. Individual timetables are grouped by faculty and person.</div>
                             <div class="exam-action-buttons">
                                 <button type="button" id="subjectSelectionAddBtn" class="btn exam-btn exam-btn-primary">
                                     <i class="fas fa-calendar-plus me-2"></i>Generate Time Table
@@ -8912,15 +8912,21 @@ const savedSelections = getTimeTableSelections();
                 return;
             }
 
-            const duplicateSelection = findDuplicateSubjectSelection(payload, getStoredSubjectSelections());
+            const selections = getStoredSubjectSelections();
+            const duplicateSelection = findDuplicateSubjectSelection(payload, selections);
             if (duplicateSelection) {
                 alertDuplicateSubjectSelection(payload, duplicateSelection);
                 return;
             }
 
-            storeSubjectSelections([payload]);
-            renderSubjectSelectionPreview([payload]);
-            setStatus(subjectSelectionStatus, 'Subject selection saved at ' + formatSavedTime(payload.savedAt), 'success');
+            selections.push(payload);
+            storeSubjectSelections(selections);
+            renderSubjectSelectionPreview(selections);
+            setStatus(
+                subjectSelectionStatus,
+                'Subject selection saved; ' + selections.length + ' faculty selection(s) are available',
+                'success'
+            );
         }
 
         function addFacultySubjectSelection() {
@@ -13817,8 +13823,10 @@ const savedSelections = getTimeTableSelections();
             }
 
             const currentPayload = getSubjectSelectionPayload();
-            if (!activeTimeTablePerson && ['1', '2'].includes(currentPayload.person)) {
-                switchTimeTablePerson(currentPayload.person);
+            // Generate from the complete Added Faculties list even when the last
+            // visit left Person 1 or Person 2 selected in the timetable filter.
+            if (activeTimeTablePerson) {
+                switchTimeTablePerson('');
             }
             let allSelections = getStoredSubjectSelections();
 
@@ -13923,6 +13931,7 @@ const savedSelections = getTimeTableSelections();
                    repairSummary.facultyConflicts += finalResourceRepairs.faculty;
 repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts, selections);
                     syncIndividualTimeTablesWithMainTables(selections, classContexts);
+                    const individualScheduleCount = buildIndividualFacultySchedules(selections).length;
                     classGeneration.contexts.forEach(function (contextSummary, index) {
                        contextSummary.hours = countClassContextHours(classContexts[index]);
                    });
@@ -13979,7 +13988,12 @@ repairSummary.morningTheoryCoverage = repairMorningTheoryCoverage(classContexts,
                      incompleteContexts.length ? 'warning' : 'success'
                  );
                   const personLabel = activeTimeTablePerson ? ' for Person ' + activeTimeTablePerson : '';
-                  setStatus(subjectSelectionStatus, 'Time Table generated' + personLabel + ' from ' + selections.length + ' available faculty selection(s)', 'success');
+                  setStatus(
+                      subjectSelectionStatus,
+                      'Time Table generated from all ' + selections.length + ' available faculty selection(s); ' +
+                      individualScheduleCount + ' individual faculty timetable(s) updated',
+                      'success'
+                  );
                  if (generateButton) {
                      generateButton.disabled = false;
                      generateButton.removeAttribute('aria-busy');
