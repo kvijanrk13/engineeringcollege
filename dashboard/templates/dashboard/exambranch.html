@@ -12577,7 +12577,7 @@ const savedSelections = getTimeTableSelections();
 
                 const mondayTuesdayAssignments = assignments.filter(function (assignment) {
                     return assignment !== projectAssignment &&
-                        assignment !== seminarAssignment &&
+                        normalizeSubjectNameForSchedule(assignment.displayName || assignment.subjectName) !== 'SEMINAR' &&
                         !isProjectStageTwoSubject(assignment.subjectName || assignment.displayName);
                 });
                 const placedHoursByAssignment = new Map(mondayTuesdayAssignments.map(function (assignment) {
