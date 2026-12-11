@@ -10718,6 +10718,7 @@ def get_syllabus_page_subjects_by_regulation():
         r25_cse_data = parse_js_object(template_source, 'r25CSESyllabusData')
         r25_ece_data = parse_js_object(template_source, 'r25ECESyllabusData')
         r25_eee_data = parse_js_object(template_source, 'r25EEESyllabusData')
+        r25_civil_data = parse_js_object(template_source, 'r25CIVESyllabusData')
         r25_syllabus_data = {}
 
         for year_sem, subjects in r25_it_data.items():
@@ -10746,6 +10747,11 @@ def get_syllabus_page_subjects_by_regulation():
                 continue
             r25_syllabus_data.setdefault(year_sem, {})
             r25_syllabus_data[year_sem]['EEE'] = [subject for subject in subjects if isinstance(subject, dict)]
+        for year_sem, subjects in r25_civil_data.items():
+            if not isinstance(subjects, list):
+                continue
+            r25_syllabus_data.setdefault(year_sem, {})
+            r25_syllabus_data[year_sem]['CE'] = [subject for subject in subjects if isinstance(subject, dict)]
 
         return {
             'R22': r22_syllabus_data,
@@ -10807,6 +10813,8 @@ def exam_branch_syllabus_subjects(request):
         branch = 'AIML'
     if branch in {'H & S', 'H AND S'}:
         branch = 'H&S'
+    if branch in {'CIVIL'}:
+        branch = 'CE'
 
     if year not in years and years:
         year = years[0]
@@ -10930,6 +10938,8 @@ def exam_branch(request):
             branch = 'AIML'
         if branch in {'H & S', 'H AND S'}:
             branch = 'H&S'
+        if branch in {'CIVIL'}:
+            branch = 'CE'
         subjects = [
             {**subject, 'branch': branch}
             for subject in syllabus_data.get(f'{selected_year}-{selected_semester}', {}).get(branch, [])

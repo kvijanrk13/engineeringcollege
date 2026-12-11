@@ -292,6 +292,7 @@
             <button class="tab-btn" onclick="openTab('aiml')">CSE (AI&ML)</button>
             <button class="tab-btn" onclick="openTab('common')">Comparison</button>
             <button class="tab-btn" onclick="openTab('it-cse')">IT vs CSE</button>
+            <button class="tab-btn" onclick="openTab('civil')">CIVIL</button>
         </div>
 
     <!-- IT TAB -->
@@ -329,6 +330,11 @@
             <div id="it-cse-common-container"></div>
         </div>
     </div>
+
+    <!-- CIVIL TAB -->
+    <div id="tab-civil" class="tab-content">
+        <div id="civil-syllabus-container" class="semester-grid"></div>
+    </div>
     </div>
 
     <div id="regulation-r25" class="regulation-panel">
@@ -361,6 +367,12 @@
                 R25 B.Tech Electrical and Electronics Engineering Course Structure
             </div>
             <div id="r25-eee-syllabus-container" class="semester-grid" style="padding: 20px;"></div>
+        </div>
+        <div class="sem-card">
+            <div class="sem-header" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+                R25 B.Tech Civil Engineering Course Structure
+            </div>
+            <div id="r25-civil-syllabus-container" class="semester-grid" style="padding: 20px;"></div>
         </div>
     </div>
 </div>
@@ -1513,6 +1525,59 @@
             {code:"2599404", name:"Gender Sensitization Lab/ Human Values and Professional Ethics"}
         ]
     };
+    const r25CIVESyllabusData = {
+        "1-1": [
+            {code:"2599101", name:"Matrices and Calculus"},
+            {code:"2599102", name:"Engineering Chemistry"},
+            {code:"2505101", name:"Programming for problem solving"},
+            {code:"2599103", name:"English for Skill Enhancement"},
+            {code:"2503101", name:"Computer Aided Engineering Graphics"},
+            {code:"2599104", name:"English Language Communication Skills Laboratory"},
+            {code:"2503102", name:"Engineering Workshop"},
+            {code:"2505102", name:"Programming for problem solving Laboratory"},
+            {code:"2599105", name:"Engineering Chemistry Laboratory"},
+            {code:"", name:"Induction Program"}
+        ],
+        "1-2": [
+            {code:"2599201", name:"Ordinary Differential Equations and Vector Calculus"},
+            {code:"2599202", name:"Engineering Physics"},
+            {code:"2501201", name:"Engineering Geology and Materials"},
+            {code:"2502201", name:"Basic Electrical and Electronics Engineering"},
+            {code:"2501202", name:"Building Planning and Construction"},
+            {code:"2503201", name:"Engineering Mechanics"},
+            {code:"2599203", name:"Engineering Physics Laboratory"},
+            {code:"2505202", name:"Python Programming Laboratory"},
+            {code:"2502202", name:"Basic Electrical Engineering Laboratory"},
+            {code:"2501203", name:"Engineering Geology and Materials Laboratory"},
+            {code:"", name:"NSS and Yoga"}
+        ],
+        "2-1": [
+            {code:"2599301", name:"Computer Oriented Statistical Methods"},
+            {code:"2501301", name:"Concrete Technology"},
+            {code:"2501302", name:"Strength of Materials"},
+            {code:"2501303", name:"Surveying and Geomatics"},
+            {code:"2501304", name:"Fluid Mechanics"},
+            {code:"2599302", name:"Computational Mathematics Laboratory"},
+            {code:"2501305", name:"Material Testing Laboratory"},
+            {code:"2501306", name:"Strength of Materials Laboratory"},
+            {code:"2501307", name:"Surveying & Geomatics Laboratory"},
+            {code:"2501308", name:"Design Thinking and Tinkering Laboratory"}
+        ],
+        "2-2": [
+            {code:"2501401", name:"Solid Mechanics"},
+            {code:"2501402", name:"Water Resources and Irrigation Engineering"},
+            {code:"2501403", name:"Hydraulics & Hydraulic Machinery"},
+            {code:"2501404", name:"Transportation Engineering"},
+            {code:"2501405", name:"Soil Mechanics"},
+            {code:"2588401", name:"Innovation and Entrepreneurship"},
+            {code:"2501406", name:"Soil Mechanics Laboratory"},
+            {code:"2501407", name:"Hydraulics & Hydraulic Machinery Laboratory"},
+            {code:"2501408", name:"Computer Aided Building Drafting Laboratory"},
+            {code:"2501409", name:"Digital Surveying Laboratory"},
+            {code:"2599401", name:"Indian Knowledge System"}
+        ]
+    };
+
 
     /* ============================================
        RENDER FUNCTIONS
@@ -1579,6 +1644,7 @@
         renderR25Syllabus(r25CSESyllabusData, 'r25-cse-syllabus-container');
         renderR25Syllabus(r25ECESyllabusData, 'r25-ece-syllabus-container');
         renderR25Syllabus(r25EEESyllabusData, 'r25-eee-syllabus-container');
+        renderR25Syllabus(r25CIVESyllabusData, 'r25-civil-syllabus-container');
     }
 
     /**
