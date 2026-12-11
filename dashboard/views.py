@@ -10717,6 +10717,7 @@ def get_syllabus_page_subjects_by_regulation():
         r25_aiml_data = parse_js_object(template_source, 'r25AIMLSyllabusData')
         r25_cse_data = parse_js_object(template_source, 'r25CSESyllabusData')
         r25_ece_data = parse_js_object(template_source, 'r25ECESyllabusData')
+        r25_eee_data = parse_js_object(template_source, 'r25EEESyllabusData')
         r25_syllabus_data = {}
 
         for year_sem, subjects in r25_it_data.items():
@@ -10740,6 +10741,11 @@ def get_syllabus_page_subjects_by_regulation():
                 continue
             r25_syllabus_data.setdefault(year_sem, {})
             r25_syllabus_data[year_sem]['ECE'] = [subject for subject in subjects if isinstance(subject, dict)]
+        for year_sem, subjects in r25_eee_data.items():
+            if not isinstance(subjects, list):
+                continue
+            r25_syllabus_data.setdefault(year_sem, {})
+            r25_syllabus_data[year_sem]['EEE'] = [subject for subject in subjects if isinstance(subject, dict)]
 
         return {
             'R22': r22_syllabus_data,

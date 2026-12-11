@@ -356,6 +356,12 @@
             </div>
             <div id="r25-ece-syllabus-container" class="semester-grid" style="padding: 20px;"></div>
         </div>
+        <div class="sem-card">
+            <div class="sem-header" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+                R25 B.Tech Electrical and Electronics Engineering Course Structure
+            </div>
+            <div id="r25-eee-syllabus-container" class="semester-grid" style="padding: 20px;"></div>
+        </div>
     </div>
 </div>
 
@@ -1455,6 +1461,58 @@
             {code:"2504409", name:"Skill Development Course - 2 Web and Mobile Applications"}
         ]
     };
+    const r25EEESyllabusData = {
+        "1-1": [
+            {code:"2599101", name:"Matrices and Calculus"},
+            {code:"2599106", name:"Engineering Physics"},
+            {code:"2505103", name:"C Programming & Data Structures"},
+            {code:"2503101", name:"Computer Aided Engineering Graphics"},
+            {code:"2502101", name:"Electrical Circuits - I"},
+            {code:"2599107", name:"Engineering Physics Laboratory"},
+            {code:"2505104", name:"C Programming & Data Structures Laboratory"},
+            {code:"2502102", name:"Electrical Circuits - I Laboratory"},
+            {code:"2505105", name:"IT Workshop"},
+            {code:"", name:"Induction Program"}
+        ],
+        "1-2": [
+            {code:"2599201", name:"Ordinary Differential Equations and Vector Calculus"},
+            {code:"2599204", name:"Engineering Chemistry"},
+            {code:"2599205", name:"English for Skill Enhancement"},
+            {code:"2505201", name:"Python Programming"},
+            {code:"2502203", name:"Electrical Circuits - II"},
+            {code:"2599206", name:"Engineering Chemistry Laboratory"},
+            {code:"2505202", name:"Python Programming Laboratory"},
+            {code:"2502204", name:"Electrical Circuits - II Laboratory"},
+            {code:"2599207", name:"English Language and Communication Skills Laboratory"},
+            {code:"2503202", name:"Engineering Workshop"}
+        ],
+        "2-1": [
+            {code:"2502301", name:"Electromagnetic Fields"},
+            {code:"2502302", name:"Electrical Machines - I"},
+            {code:"2504301", name:"Electronic Devices and Circuits"},
+            {code:"2502303", name:"Power Systems - I"},
+            {code:"2502304", name:"Electrical Measurements and Sensors"},
+            {code:"2588301", name:"Innovation and Entrepreneurship"},
+            {code:"2502305", name:"Electrical Machines - I Laboratory"},
+            {code:"2502306", name:"Electrical Measurements and Sensors Laboratory"},
+            {code:"2504302", name:"Electronic Devices and Circuits Laboratory"},
+            {code:"2502307", name:"Design of Electrical Systems using AutoCAD"},
+            {code:"2599304", name:"Environmental Science /IKS"}
+        ],
+        "2-2": [
+            {code:"2599402", name:"Numerical Methods and Complex Variables"},
+            {code:"2502401", name:"Electrical Machines - II"},
+            {code:"2502402", name:"Power Systems - II"},
+            {code:"2504401", name:"Digital Electronics"},
+            {code:"2502403", name:"Control Systems"},
+            {code:"2599403", name:"Computational Mathematics Laboratory (Using Python/MATLAB Software)"},
+            {code:"2502404", name:"Electrical Machines - II Laboratory"},
+            {code:"2502405", name:"Control Systems Laboratory"},
+            {code:"2504402", name:"Digital Electronics Laboratory"},
+            {code:"2502406", name:"PCB Design"},
+            {code:"2599404", name:"Gender Sensitization Lab/ Human Values and Professional Ethics"}
+        ]
+    };
 
     /* ============================================
        RENDER FUNCTIONS
@@ -1520,6 +1578,7 @@
         renderR25Syllabus(r25AIMLSyllabusData, 'r25-aiml-syllabus-container');
         renderR25Syllabus(r25CSESyllabusData, 'r25-cse-syllabus-container');
         renderR25Syllabus(r25ECESyllabusData, 'r25-ece-syllabus-container');
+        renderR25Syllabus(r25EEESyllabusData, 'r25-eee-syllabus-container');
     }
 
     /**

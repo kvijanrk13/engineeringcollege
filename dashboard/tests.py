@@ -3894,3 +3894,73 @@ class ExamBranchR25ECESyllabusTests(TestCase):
             self.assertIn('ECE', payload['branches'])
             actual = [(s['code'], s['name']) for s in payload['subjects']]
             self.assertEqual(actual, expected_subjects)
+
+    def test_r25_eee_syllabus_subjects_match_course_structure(self):
+        expected_by_sem = {
+            ('1', '1'): [
+                ('2599101', 'Matrices and Calculus'),
+                ('2599106', 'Engineering Physics'),
+                ('2505103', 'C Programming & Data Structures'),
+                ('2503101', 'Computer Aided Engineering Graphics'),
+                ('2502101', 'Electrical Circuits - I'),
+                ('2599107', 'Engineering Physics Laboratory'),
+                ('2505104', 'C Programming & Data Structures Laboratory'),
+                ('2502102', 'Electrical Circuits - I Laboratory'),
+                ('2505105', 'IT Workshop'),
+                ('', 'Induction Program'),
+            ],
+            ('1', '2'): [
+                ('2599201', 'Ordinary Differential Equations and Vector Calculus'),
+                ('2599204', 'Engineering Chemistry'),
+                ('2599205', 'English for Skill Enhancement'),
+                ('2505201', 'Python Programming'),
+                ('2502203', 'Electrical Circuits - II'),
+                ('2599206', 'Engineering Chemistry Laboratory'),
+                ('2505202', 'Python Programming Laboratory'),
+                ('2502204', 'Electrical Circuits - II Laboratory'),
+                ('2599207', 'English Language and Communication Skills Laboratory'),
+                ('2503202', 'Engineering Workshop'),
+            ],
+            ('2', '1'): [
+                ('2502301', 'Electromagnetic Fields'),
+                ('2502302', 'Electrical Machines - I'),
+                ('2504301', 'Electronic Devices and Circuits'),
+                ('2502303', 'Power Systems - I'),
+                ('2502304', 'Electrical Measurements and Sensors'),
+                ('2588301', 'Innovation and Entrepreneurship'),
+                ('2502305', 'Electrical Machines - I Laboratory'),
+                ('2502306', 'Electrical Measurements and Sensors Laboratory'),
+                ('2504302', 'Electronic Devices and Circuits Laboratory'),
+                ('2502307', 'Design of Electrical Systems using AutoCAD'),
+                ('2599304', 'Environmental Science /IKS'),
+            ],
+            ('2', '2'): [
+                ('2599402', 'Numerical Methods and Complex Variables'),
+                ('2502401', 'Electrical Machines - II'),
+                ('2502402', 'Power Systems - II'),
+                ('2504401', 'Digital Electronics'),
+                ('2502403', 'Control Systems'),
+                ('2599403', 'Computational Mathematics Laboratory (Using Python/MATLAB Software)'),
+                ('2502404', 'Electrical Machines - II Laboratory'),
+                ('2502405', 'Control Systems Laboratory'),
+                ('2504402', 'Digital Electronics Laboratory'),
+                ('2502406', 'PCB Design'),
+                ('2599404', 'Gender Sensitization Lab/ Human Values and Professional Ethics'),
+            ],
+        }
+
+        url = reverse('dashboard:exam_branch_syllabus_subjects')
+        for (year, semester), expected_subjects in expected_by_sem.items():
+            response = self.client.get(url, {
+                'regulation': 'R25',
+                'branch': 'EEE',
+                'year': year,
+                'semester': semester,
+            })
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload['regulation'], 'R25')
+            self.assertEqual(payload['branch'], 'EEE')
+            self.assertIn('EEE', payload['branches'])
+            actual = [(s['code'], s['name']) for s in payload['subjects']]
+            self.assertEqual(actual, expected_subjects)
