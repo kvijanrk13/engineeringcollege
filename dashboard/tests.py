@@ -3817,3 +3817,80 @@ class EvaluationWorkbookExportTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('mid1Obj', response.json()['error'])
+
+
+@override_settings(ROOT_URLCONF='engineeringcollege.urls', SECURE_SSL_REDIRECT=False)
+class ExamBranchR25ECESyllabusTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.user = user_model.objects.create_user(username='ece-syllabus-admin', password='test-password')
+        self.client.force_login(self.user)
+        dashboard_views.get_syllabus_page_subjects_by_regulation.cache_clear()
+
+    def test_r25_ece_syllabus_subjects_match_course_structure(self):
+        expected_by_sem = {
+            ('1', '1'): [
+                ('2599101', 'Matrices and Calculus'),
+                ('2599106', 'Engineering Physics'),
+                ('2505103', 'C Programming & Data Structures'),
+                ('2503101', 'Computer Aided Engineering Graphics'),
+                ('2502103', 'Basic Electrical Engineering'),
+                ('2599107', 'Engineering Physics Lab'),
+                ('2505104', 'C Programming & Data Structures Lab'),
+                ('2502104', 'Basic Electrical Engineering Laboratory'),
+                ('2505105', 'IT Workshop'),
+                ('', 'Induction Program'),
+            ],
+            ('1', '2'): [
+                ('2599201', 'Ordinary Differential Equations and Vector Calculus'),
+                ('2599204', 'Engineering Chemistry'),
+                ('2599205', 'English for Skill Enhancement'),
+                ('2504201', 'Electronic Devices and Circuits'),
+                ('2504202', 'Network Analysis and Synthesis'),
+                ('2599206', 'Engineering Chemistry Lab'),
+                ('2503202', 'Engineering Workshop'),
+                ('2599207', 'English Language and Communication Skills Lab'),
+                ('2504203', 'Electronic Devices and Circuits Lab'),
+            ],
+            ('2', '1'): [
+                ('2504303', 'Probability Theory and Stochastic Processes'),
+                ('2504304', 'Signals and Systems'),
+                ('2504305', 'Digital Logic Design'),
+                ('2504306', 'Electronic Circuit Analysis'),
+                ('2505301', 'Python Programming'),
+                ('2504307', 'Modelling and Simulation Lab'),
+                ('2504308', 'Digital Logic Design Lab'),
+                ('2504309', 'Electronic Circuit Analysis Laboratory'),
+                ('2505302', 'Python Programming Lab'),
+                ('2505303', 'Skill Development Course-1 Linux and Shell Scripting'),
+                ('2599304', 'Environmental Science / Indian Knowledge System'),
+            ],
+            ('2', '2'): [
+                ('2599402', 'Numerical Methods and Complex Variables'),
+                ('2504403', 'Electromagnetic Fields and Transmission Lines'),
+                ('2504404', 'Analog and Digital Communications'),
+                ('2504405', 'Linear and Digital IC Applications'),
+                ('2504406', 'Control Systems'),
+                ('2588401', 'Innovation and Entrepreneurship'),
+                ('2599403', 'Computational Mathematics Lab'),
+                ('2504407', 'Analog and Digital Communications Laboratory'),
+                ('2504408', 'Linear and Digital IC Applications Laboratory'),
+                ('2504409', 'Skill Development Course - 2 Web and Mobile Applications'),
+            ],
+        }
+
+        url = reverse('dashboard:exam_branch_syllabus_subjects')
+        for (year, semester), expected_subjects in expected_by_sem.items():
+            response = self.client.get(url, {
+                'regulation': 'R25',
+                'branch': 'ECE',
+                'year': year,
+                'semester': semester,
+            })
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload['regulation'], 'R25')
+            self.assertEqual(payload['branch'], 'ECE')
+            self.assertIn('ECE', payload['branches'])
+            actual = [(s['code'], s['name']) for s in payload['subjects']]
+            self.assertEqual(actual, expected_subjects)

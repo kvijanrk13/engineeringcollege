@@ -350,6 +350,12 @@
             </div>
             <div id="r25-cse-syllabus-container" class="semester-grid" style="padding: 20px;"></div>
         </div>
+        <div class="sem-card">
+            <div class="sem-header" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+                R25 B.Tech Electronics and Communication Engineering Course Structure
+            </div>
+            <div id="r25-ece-syllabus-container" class="semester-grid" style="padding: 20px;"></div>
+        </div>
     </div>
 </div>
 
@@ -1399,6 +1405,56 @@
             {code:"2599404", name:"Value Ethics And Gender Sensitization"}
         ]
     };
+    const r25ECESyllabusData = {
+        "1-1": [
+            {code:"2599101", name:"Matrices and Calculus"},
+            {code:"2599106", name:"Engineering Physics"},
+            {code:"2505103", name:"C Programming & Data Structures"},
+            {code:"2503101", name:"Computer Aided Engineering Graphics"},
+            {code:"2502103", name:"Basic Electrical Engineering"},
+            {code:"2599107", name:"Engineering Physics Lab"},
+            {code:"2505104", name:"C Programming & Data Structures Lab"},
+            {code:"2502104", name:"Basic Electrical Engineering Laboratory"},
+            {code:"2505105", name:"IT Workshop"},
+            {code:"", name:"Induction Program"}
+        ],
+        "1-2": [
+            {code:"2599201", name:"Ordinary Differential Equations and Vector Calculus"},
+            {code:"2599204", name:"Engineering Chemistry"},
+            {code:"2599205", name:"English for Skill Enhancement"},
+            {code:"2504201", name:"Electronic Devices and Circuits"},
+            {code:"2504202", name:"Network Analysis and Synthesis"},
+            {code:"2599206", name:"Engineering Chemistry Lab"},
+            {code:"2503202", name:"Engineering Workshop"},
+            {code:"2599207", name:"English Language and Communication Skills Lab"},
+            {code:"2504203", name:"Electronic Devices and Circuits Lab"}
+        ],
+        "2-1": [
+            {code:"2504303", name:"Probability Theory and Stochastic Processes"},
+            {code:"2504304", name:"Signals and Systems"},
+            {code:"2504305", name:"Digital Logic Design"},
+            {code:"2504306", name:"Electronic Circuit Analysis"},
+            {code:"2505301", name:"Python Programming"},
+            {code:"2504307", name:"Modelling and Simulation Lab"},
+            {code:"2504308", name:"Digital Logic Design Lab"},
+            {code:"2504309", name:"Electronic Circuit Analysis Laboratory"},
+            {code:"2505302", name:"Python Programming Lab"},
+            {code:"2505303", name:"Skill Development Course-1 Linux and Shell Scripting"},
+            {code:"2599304", name:"Environmental Science / Indian Knowledge System"}
+        ],
+        "2-2": [
+            {code:"2599402", name:"Numerical Methods and Complex Variables"},
+            {code:"2504403", name:"Electromagnetic Fields and Transmission Lines"},
+            {code:"2504404", name:"Analog and Digital Communications"},
+            {code:"2504405", name:"Linear and Digital IC Applications"},
+            {code:"2504406", name:"Control Systems"},
+            {code:"2588401", name:"Innovation and Entrepreneurship"},
+            {code:"2599403", name:"Computational Mathematics Lab"},
+            {code:"2504407", name:"Analog and Digital Communications Laboratory"},
+            {code:"2504408", name:"Linear and Digital IC Applications Laboratory"},
+            {code:"2504409", name:"Skill Development Course - 2 Web and Mobile Applications"}
+        ]
+    };
 
     /* ============================================
        RENDER FUNCTIONS
@@ -1463,6 +1519,7 @@
         renderR25Syllabus(r25ITSyllabusData, 'r25-it-syllabus-container');
         renderR25Syllabus(r25AIMLSyllabusData, 'r25-aiml-syllabus-container');
         renderR25Syllabus(r25CSESyllabusData, 'r25-cse-syllabus-container');
+        renderR25Syllabus(r25ECESyllabusData, 'r25-ece-syllabus-container');
     }
 
     /**
