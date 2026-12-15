@@ -407,13 +407,18 @@ for(let index=0;index<7;index++){
 SET_ONE.push(ARCHITECTURE_QUESTIONS[7],DATA_STRUCTURE_QUESTIONS[7]);
 QUESTIONS.splice(0,QUESTIONS.length,...SET_ONE);
 
-// Randomize the answer-key positions on every exam load. The pool contains 25
-// of each position, so A/B/C/D remain balanced without forming a visible cycle.
-const RANDOM_ANSWER_POSITIONS=Array.from({length:100},(_,index)=>index%4);
-for(let index=RANDOM_ANSWER_POSITIONS.length-1;index>0;index--){
-  const swapIndex=Math.floor(Math.random()*(index+1));
-  [RANDOM_ANSWER_POSITIONS[index],RANDOM_ANSWER_POSITIONS[swapIndex]]=[RANDOM_ANSWER_POSITIONS[swapIndex],RANDOM_ANSWER_POSITIONS[index]];
-}
+// Keep the source bank stable across reloads; the exam shuffles options per attempt.
+const makeBalancedAnswerPositions=seed=>{
+  const positions=Array.from({length:100},(_,index)=>index%4);
+  let state=seed>>>0;
+  for(let index=positions.length-1;index>0;index--){
+    state=(1664525*state+1013904223)>>>0;
+    const swapIndex=state%(index+1);
+    [positions[index],positions[swapIndex]]=[positions[swapIndex],positions[index]];
+  }
+  return positions;
+};
+const RANDOM_ANSWER_POSITIONS=makeBalancedAnswerPositions(101);
 
 QUESTIONS.forEach((item,index)=>{
   const subject=item.s.startsWith('Architecture')?'COA':item.s.startsWith('Data Structures')?'Data Structures':item.s.startsWith('Data Mining')?'Data Mining':item.s.startsWith('Discrete Mathematics')?'Discrete Mathematics':item.s.startsWith('Data Communications')?'Data Communications and Networking':item.s.startsWith('Java')?'Java Programming':item.s.startsWith('DBMS')?'Database Management Systems':item.s.startsWith('Operating Systems')?'Operating Systems':item.s.startsWith('Cryptography')?'Cryptography and Network Security':item.s.startsWith('Software Engineering')?'Software Engineering':item.s.startsWith('Algorithms')?'Fundamentals of Computer Algorithms':item.s.startsWith('Web Development')?'HTML, XHTML, CSS and JavaScript':item.s.startsWith('C Programming')?'C Programming':'Machine Learning';
@@ -478,11 +483,7 @@ const SET_TWO_QUESTIONS=[];
 for(let round=0;round<7;round++) SUBJECT_ORDER.forEach(subject=>SET_TWO_QUESTIONS.push(setTwoBySubject[subject][round]));
 SET_TWO_QUESTIONS.push(setTwoBySubject.COA[7],setTwoBySubject['Data Structures'][7]);
 
-const SET_TWO_ANSWER_POSITIONS=Array.from({length:100},(_,index)=>index%4);
-for(let index=SET_TWO_ANSWER_POSITIONS.length-1;index>0;index--){
-  const swapIndex=Math.floor(Math.random()*(index+1));
-  [SET_TWO_ANSWER_POSITIONS[index],SET_TWO_ANSWER_POSITIONS[swapIndex]]=[SET_TWO_ANSWER_POSITIONS[swapIndex],SET_TWO_ANSWER_POSITIONS[index]];
-}
+const SET_TWO_ANSWER_POSITIONS=makeBalancedAnswerPositions(202);
 SET_TWO_QUESTIONS.forEach((item,index)=>{
   const subject=rawSubject(item);
   item.level=index<34?'Level 1':index<67?'Level 2':'Level 3';
@@ -576,11 +577,7 @@ for(let index=0;index<50;index++){
 
 const SET_THREE_QUESTIONS=[];
 for(let index=0;index<50;index++) SET_THREE_QUESTIONS.push(PYQ_2017_QUESTIONS[index],SET_THREE_ADDITIONS[index]);
-const SET_THREE_ANSWER_POSITIONS=Array.from({length:100},(_,index)=>index%4);
-for(let index=SET_THREE_ANSWER_POSITIONS.length-1;index>0;index--){
-  const swapIndex=Math.floor(Math.random()*(index+1));
-  [SET_THREE_ANSWER_POSITIONS[index],SET_THREE_ANSWER_POSITIONS[swapIndex]]=[SET_THREE_ANSWER_POSITIONS[swapIndex],SET_THREE_ANSWER_POSITIONS[index]];
-}
+const SET_THREE_ANSWER_POSITIONS=makeBalancedAnswerPositions(303);
 SET_THREE_QUESTIONS.forEach((item,index)=>{
   const sourceLabel=PYQ_2017_QUESTIONS.includes(item)?'Paper II PYQ':'Textbook Extension';
   item.s=`Set 3 • ${index<34?'Level 1':index<67?'Level 2':'Level 3'} • ${sourceLabel} • ${item.t}`;
