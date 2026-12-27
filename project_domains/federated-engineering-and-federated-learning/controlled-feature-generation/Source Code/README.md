@@ -58,7 +58,7 @@ It selects positive mirrors above a threshold where
 
 Open **FEDERATED ENGINEERING AND FEDERATED LEARNING**, then **Controlled Feature Generation**. Choose a CSV, target column, 2-6 numeric inputs, Route K or Route D, and nominal q. Route K also accepts 20-200 conditional resamples. The file limit is 1 MB and 5,000 rows. Run the analysis and optionally download the JSON report.
 
-The project page also embeds the supplied 22-slide CSE review presentation as a PDF preview with a fullscreen control and provides the original PPTX as a download.
+The project page displays all 22 CSE review slides in a browser-native image viewer with Previous/Next controls and fullscreen. It also provides the original PPTX and a PDF preview as downloads or separate tabs.
 
 The page includes a generated example dataset and instructions. All feature selection runs in the browser without a network request.
 

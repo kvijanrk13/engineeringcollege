@@ -8,9 +8,9 @@
   <style>
     :root{--ink:#172c43;--muted:#52677b;--navy:#123758;--blue:#2376a8;--teal:#27846c;--gold:#bb8534;--line:#d9e3ec;--bg:#f5f8fb;--card:#fff}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}main{width:min(1100px,100% - 30px);margin:28px auto 60px}.back{color:#176887;font-weight:700;text-decoration:none}.hero{margin-top:18px;padding:30px;border-radius:22px;background:linear-gradient(130deg,#123758,#226985);color:#fff;box-shadow:0 15px 30px #12375820}.hero .eyebrow{text-transform:uppercase;letter-spacing:.11em;font-size:.78rem;color:#9de2df;font-weight:800}.hero h1{max-width:900px;margin:8px 0 12px;font-size:clamp(2rem,5vw,3.45rem);line-height:1.07}.hero p{max-width:850px;margin:0;color:#e5f2f5}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}.chip{padding:5px 9px;border-radius:99px;background:#ffffff1a;border:1px solid #ffffff30;font-size:.78rem}.notice{margin:18px 0;padding:14px 17px;border-left:4px solid var(--gold);border-radius:0 12px 12px 0;background:#fff8e9;color:#604b26}.card{margin:16px 0;padding:22px;border:1px solid var(--line);border-radius:17px;background:var(--card);box-shadow:0 8px 22px #183e560a}.card h2{margin:0 0 8px;color:var(--navy);font-size:1.35rem}.card h3{color:#1b5875}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.control label{display:block;margin-bottom:5px;font-size:.89rem;font-weight:750;color:#29485f}.control input,.control select{width:100%;min-height:42px;padding:9px 11px;border:1px solid #c7d7e0;border-radius:9px;background:white;color:var(--ink);font:inherit}.control select[multiple]{min-height:145px}.help{display:block;margin-top:5px;color:var(--muted);font-size:.79rem}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:15px}.button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;padding:11px 16px;background:var(--blue);color:white;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}.button.secondary{background:#edf5f7;color:#1c5b77;border:1px solid #cbdfe6}.button:disabled{opacity:.6;cursor:wait}.status{min-height:1.5em;margin:11px 0 0;color:#315a70;font-weight:650}.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}.stat{padding:13px;border-radius:11px;background:#edf5f7;border:1px solid #d7e6eb}.stat span{display:block;color:var(--muted);font-size:.77rem}.stat strong{display:block;color:#1a5875;font-size:1.18rem;overflow-wrap:anywhere}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.87rem}th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#edf4f7;color:#1d4f68}code,pre{font-family:Consolas,"Courier New",monospace}pre{overflow:auto;padding:13px;border-radius:10px;background:#102638;color:#e9f2f5;font-size:.82rem}.two{display:grid;grid-template-columns:1fr 1fr;gap:13px}.method{padding:15px;border:1px solid var(--line);border-radius:12px;background:#f9fbfc}.method b{color:#1b5975}.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0;list-style:none}.modules li{padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fbfc}.modules code{display:block;color:#1b5975;font-weight:700;margin-bottom:4px}.small{color:var(--muted);font-size:.83rem}.pill{display:inline-block;margin:3px;padding:4px 8px;border-radius:7px;background:#e8f2f7;color:#225b78;font-size:.75rem;font-weight:750}details{margin-top:10px}summary{cursor:pointer;font-weight:750;color:#1d5b77}.privacy{padding:13px;border-radius:10px;background:#eef7f4;color:#245b47}
-    .presentation-frame{display:block;width:100%;height:min(76vh,850px);min-height:540px;border:1px solid var(--line);border-radius:12px;background:#e9eef2}.presentation-frame:fullscreen{width:100vw;height:100vh;min-height:0;border:0;border-radius:0;background:#111}
+    .presentation-window{overflow:hidden;border:1px solid #263747;border-radius:13px;background:#0b1722}.presentation-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#172c43;color:#fff}.presentation-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.presentation-toolbar .button{padding:8px 12px}.presentation-counter{min-width:110px;text-align:center;font-weight:750}.slide-stage{display:flex;align-items:center;justify-content:center;width:100%;height:min(70vh,780px);min-height:420px;background:#0b1722}.slide-stage img{display:block;width:100%;height:100%;object-fit:contain}.presentation-window:fullscreen{display:flex;flex-direction:column;width:100vw;height:100vh;border:0;border-radius:0}.presentation-window:fullscreen .slide-stage{flex:1;height:auto;min-height:0}.presentation-window:fullscreen .slide-stage img{max-height:100%;max-width:100%}
     .quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.quick-item{padding:14px;border:1px solid var(--line);border-radius:12px;background:#f8fbfc}.quick-item h3{margin:0 0 5px;color:#1b5875}.quick-item p{margin:0}
-    @media(max-width:720px){main{width:min(100% - 20px,1100px)}.hero{padding:22px}.grid,.two,.quick-grid{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:1fr}th,td{min-width:115px}.presentation-frame{height:68vh;min-height:420px}}
+    @media(max-width:720px){main{width:min(100% - 20px,1100px)}.hero{padding:22px}.grid,.two,.quick-grid{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:1fr}th,td{min-width:115px}.slide-stage{height:60vh;min-height:350px}.presentation-toolbar{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
 <body>
@@ -26,13 +26,24 @@
 
   <section class="card" aria-labelledby="review-deck-title">
     <h2 id="review-deck-title">CSE review presentation</h2>
-    <p>View the 22-slide review deck below. Use fullscreen to expand the slide viewer; the original PowerPoint file is available to download.</p>
-    <div class="actions">
-      <button class="button" id="presentation-fullscreen" type="button" aria-controls="presentation-viewer">View fullscreen</button>
-      <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pptx' %}" download>Download original PPTX</a>
-      <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pdf' %}" target="_blank" rel="noopener">Open PDF in a new tab</a>
+    <p>The 22 slides are displayed directly below. Use Previous and Next to move through the deck, or select fullscreen to expand the slide window.</p>
+    <div class="presentation-window" id="presentation-window">
+      <div class="presentation-toolbar">
+        <div class="presentation-controls">
+          <button class="button secondary" id="presentation-prev" type="button" aria-label="Previous slide">Previous</button>
+          <span class="presentation-counter" id="presentation-counter" aria-live="polite">Slide 1 of 22</span>
+          <button class="button secondary" id="presentation-next" type="button" aria-label="Next slide">Next</button>
+        </div>
+        <div class="presentation-controls">
+          <button class="button" id="presentation-fullscreen" type="button" aria-controls="presentation-window">View fullscreen</button>
+          <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pptx' %}" download>Download original PPTX</a>
+          <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pdf' %}" target="_blank" rel="noopener">Open PDF</a>
+        </div>
+      </div>
+      <div class="slide-stage" id="presentation-stage" tabindex="0" aria-label="Presentation slide viewer. Use the arrow keys to change slides.">
+        <img id="presentation-slide-image" src="{% static 'dashboard/controlled_feature_generation/slides/slide-01.png' %}" alt="CSE review presentation, slide 1 of 22" fetchpriority="high">
+      </div>
     </div>
-    <iframe class="presentation-frame" id="presentation-viewer" title="CSE review presentation slides" src="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pdf' %}" allowfullscreen></iframe>
     <p class="status" id="presentation-status" role="status" aria-live="polite"></p>
   </section>
 
@@ -100,21 +111,42 @@
   <p class="small">Manuscript: SNCS-D-26-11063, “Controlled Feature Generation: False-Discovery-Rate Control for Automatically Generated Features Consumed by Gradient-Boosted Trees and Tabular Foundation Models.” This software is an educational, paper-informed prototype; its results do not validate the paper's assumptions on user data.</p>
 </main>
 <script>
-  const presentationFrame = document.getElementById('presentation-viewer');
+  const presentationWindow = document.getElementById('presentation-window');
+  const presentationImage = document.getElementById('presentation-slide-image');
   const presentationButton = document.getElementById('presentation-fullscreen');
   const presentationStatus = document.getElementById('presentation-status');
+  const presentationCounter = document.getElementById('presentation-counter');
+  const presentationSlideBase = "{% static 'dashboard/controlled_feature_generation/slides/' %}";
+  let currentPresentationSlide = 1;
+  const presentationSlideCount = 22;
+  function showPresentationSlide(number) {
+    currentPresentationSlide = Math.max(1, Math.min(presentationSlideCount, number));
+    const slideNumber = String(currentPresentationSlide).padStart(2, '0');
+    presentationImage.src = `${presentationSlideBase}slide-${slideNumber}.png`;
+    presentationImage.alt = `CSE review presentation, slide ${currentPresentationSlide} of ${presentationSlideCount}`;
+    presentationCounter.textContent = `Slide ${currentPresentationSlide} of ${presentationSlideCount}`;
+    document.getElementById('presentation-prev').disabled = currentPresentationSlide === 1;
+    document.getElementById('presentation-next').disabled = currentPresentationSlide === presentationSlideCount;
+  }
+  document.getElementById('presentation-prev').addEventListener('click', () => showPresentationSlide(currentPresentationSlide - 1));
+  document.getElementById('presentation-next').addEventListener('click', () => showPresentationSlide(currentPresentationSlide + 1));
   presentationButton.addEventListener('click', async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else if (presentationFrame.requestFullscreen) await presentationFrame.requestFullscreen();
-      else window.open(presentationFrame.src, '_blank', 'noopener');
+      else if (presentationWindow.requestFullscreen) await presentationWindow.requestFullscreen();
+      else presentationStatus.textContent = 'Fullscreen is not supported by this browser. Use the slide controls to view the full deck.';
     } catch (error) {
-      presentationStatus.textContent = 'Fullscreen was blocked by the browser. Use the PDF link to open the slides separately.';
+      presentationStatus.textContent = 'Fullscreen was blocked by the browser. Use the slide controls to view the full deck.';
     }
   });
   document.addEventListener('fullscreenchange', () => {
     presentationButton.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'View fullscreen';
   });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight') showPresentationSlide(currentPresentationSlide + 1);
+    if (event.key === 'ArrowLeft') showPresentationSlide(currentPresentationSlide - 1);
+  });
+  showPresentationSlide(1);
 </script>
 <script type="module" src="{% static 'dashboard/controlled_feature_generation/app.mjs' %}"></script>
 </body>
