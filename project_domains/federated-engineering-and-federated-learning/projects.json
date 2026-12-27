@@ -7,6 +7,13 @@
       "publication_citation": "Vijay Kumar Kambhampati and K. B. V. Brahma Rao. Scalable, interpretable, and privacy-preserving feature engineering for federated learning: a systematic literature review. Evolving Systems 17, 92 (2026). https://doi.org/10.1007/s12530-026-09852-8",
       "publication_url": "https://doi.org/10.1007/s12530-026-09852-8",
       "source_code_path": "project_domains/federated-engineering-and-federated-learning/scalable-interpretable-privacy-preserving-feature-engineering/Source Code/"
+    },
+    {
+      "slug": "engineeringcollege-project",
+      "name": "Controlled Feature Generation: False-Discovery-Rate Control for Automatically Generated Features Consumed by Gradient-Boosted Trees and Tabular Foundation Models",
+      "description": "A browser-local research demonstrator for generated-feature construction, the derived-feature null, Route K conditional randomization with e-BH, and Route D data-splitting mirror statistics. Upload a labeled numeric CSV, choose its target and feature columns, and inspect selected candidates and formulas. This prototype does not claim the manuscript's formal guarantees because its sampler and nuisance regressions are estimated approximations. It does not implement cross-institution federation, complete provenance tracking, or differential privacy.",
+      "source_code_path": "project_domains/federated-engineering-and-federated-learning/controlled-feature-generation/Source Code/",
+      "datasets_path": "project_domains/federated-engineering-and-federated-learning/controlled-feature-generation/Test Cases/"
     }
   ]
 }

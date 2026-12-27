@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Controlled Feature Generation demonstrator</title>
+  <style>
+    body{margin:0;background:#f4f7fa;color:#1b3044;font:16px/1.5 "Segoe UI",Arial,sans-serif}main{max-width:980px;margin:25px auto;padding:0 16px 40px}.hero,.card{padding:22px;border-radius:14px;background:#fff;border:1px solid #d7e1e8;box-shadow:0 7px 20px #123a520c}.hero{background:linear-gradient(130deg,#123758,#26748a);color:#fff}.hero h1{line-height:1.15}.card{margin-top:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-weight:700;margin-bottom:5px}.field input,.field select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #c5d5de;border-radius:8px;font:inherit}.field select[multiple]{height:130px}.btn{display:inline-block;border:0;border-radius:8px;padding:10px 15px;background:#19739a;color:#fff;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}.btn.subtle{background:#eaf4f6;color:#17556d}.status{min-height:1.5em;color:#245b70}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{padding:10px;border-radius:8px;background:#edf5f7}.stat b,.stat span{display:block}.stat b{color:#1c5a76}.stat span{font-size:.8rem;color:#52677b}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #dce5ea;vertical-align:top}th{background:#eef5f7}pre{overflow:auto;background:#102638;color:#edf5f6;padding:12px;border-radius:9px}.warn{background:#fff5df;padding:12px;border-radius:9px;color:#5e4b28}.small{font-size:.86rem;color:#52677b}@media(max-width:650px){.grid,.stats{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main>
+  <header class="hero"><h1>Controlled Feature Generation</h1><p>Paper-informed Route K and Route D dataset demonstrator. CSV analysis stays in this browser.</p></header>
+  <p class="warn"><b>Research prototype:</b> Route K uses an estimated conditional sampler, so the exact-sampler finite-sample theorem does not apply. Route D does not verify the manuscript's asymptotic conditions. Federation, full provenance, and differential privacy are not implemented.</p>
+  <section class="card">
+    <h2>Dataset and method</h2>
+    <div class="grid">
+      <div class="field"><label for="cfg-dataset">Numeric CSV</label><input id="cfg-dataset" type="file" accept=".csv,text/csv"><p id="cfg-file-summary" class="small">No dataset loaded.</p></div>
+      <div class="field"><label for="cfg-target">Target</label><select id="cfg-target"><option>Load a CSV first</option></select></div>
+      <div class="field"><label for="cfg-features">Input features (choose 2 to 6)</label><select id="cfg-features" multiple></select></div>
+      <div class="field"><label for="cfg-route">Filter</label><select id="cfg-route"><option value="D">Route D mirror</option><option value="K">Route K randomization + e-BH</option></select></div>
+      <div class="field"><label for="cfg-q">Nominal q</label><select id="cfg-q"><option value="0.05">0.05</option><option value="0.10" selected>0.10</option><option value="0.20">0.20</option></select></div>
+      <div class="field" id="cfg-resamples-field"><label for="cfg-resamples">Route K resamples</label><input id="cfg-resamples" type="number" min="20" max="200" value="99"></div>
+      <div class="field"><label for="cfg-seed">Seed</label><input id="cfg-seed" type="number" value="42"></div>
+    </div>
+    <p><button class="btn" id="cfg-run" type="button">Generate and filter features</button> <a class="btn subtle" href="../Test%20Cases/sample_training.csv" download>Download sample CSV</a></p>
+    <p id="cfg-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+  <section class="card" id="cfg-results" hidden>
+    <h2>Generated output</h2><p>A single dataset cannot reveal true FDR without known null/nonnull labels.</p>
+    <div class="stats"><div class="stat"><b id="cfg-summary-route"></b><span>Filter</span></div><div class="stat"><b id="cfg-summary-pool"></b><span>Candidates</span></div><div class="stat"><b id="cfg-summary-selected"></b><span>Selected</span></div><div class="stat"><b id="cfg-summary-q"></b><span>Nominal q</span></div></div>
+    <p id="cfg-empty" hidden>No candidates crossed the selected threshold.</p>
+    <div style="overflow:auto"><table><thead><tr><th>Feature</th><th>Formula</th><th>Parent columns</th><th>e-value or mirror</th></tr></thead><tbody id="cfg-feature-results"></tbody></table></div>
+    <p id="cfg-guarantee" class="warn"></p><details><summary>Data split</summary><pre id="cfg-split"></pre></details>
+    <p><button class="btn subtle" id="cfg-download-report" type="button">Download JSON report</button></p>
+  </section>
+  <section class="card"><h2>Methods</h2><p><b>Derived-feature null:</b> for candidate f with parent set P, test whether f is conditionally independent of target Y given raw non-parent columns X<sub>-P</sub>.</p><p><b>Route K:</b> conditional parent resamples create statistics T(b); an e-value is (M+1)h(T(0))/sum h(T(b)); e-BH selects the largest k with e(k) &gt;= m/(qk).</p><p><b>Route D:</b> M = sign(T(1)T(2)) (abs(T(1))+abs(T(2))); threshold positive mirrors using (1 + negative count)/positive count &lt;= q.</p><p class="small">Serve this directory over localhost (for example with Python's http.server) so browser ES modules can load. The website version already serves these modules through Django static files.</p></section>
+</main><script type="module" src="./controlled_feature_generation/app.mjs"></script></body>
+</html>

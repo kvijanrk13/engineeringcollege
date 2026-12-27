@@ -4067,6 +4067,15 @@ PROJECT_DOMAINS = {
     'federated-engineering-and-federated-learning':
         'FEDERATED ENGINEERING AND FEDERATED LEARNING',
 }
+FEFL_DOMAIN_SLUG = 'federated-engineering-and-federated-learning'
+
+
+def _canonical_project_domain_slug(domain_slug):
+    if str(domain_slug or '').casefold() == 'fefl':
+        return FEFL_DOMAIN_SLUG
+    return domain_slug
+
+
 PROJECT_DOMAIN_ROOT = Path(settings.BASE_DIR) / 'project_domains'
 
 PROJECT_SOURCE_ROOT_FILES = (
@@ -4427,6 +4436,7 @@ def _load_domain_projects(domain_slug):
 
 
 def _get_domain_project(domain_slug, project_slug, require_paid_zip=False):
+    domain_slug = _canonical_project_domain_slug(domain_slug)
     if domain_slug not in PROJECT_DOMAINS:
         raise Http404("Project domain not found")
     project = next(
@@ -5059,6 +5069,7 @@ def _safe_project_domain_path(domain_slug, relative_path):
     """Resolve a manifest path and require it to stay inside its domain folder."""
     if not relative_path:
         return None
+    domain_slug = _canonical_project_domain_slug(domain_slug)
     domain_root = (PROJECT_DOMAIN_ROOT / domain_slug).resolve()
     candidate = (Path(settings.BASE_DIR) / relative_path).resolve()
     try:
@@ -5080,6 +5091,7 @@ def _iter_archive_files(root, archive_prefix):
 
 
 def _build_source_code_zip(domain_slug, project):
+    domain_slug = _canonical_project_domain_slug(domain_slug)
     source_root = _safe_project_domain_path(domain_slug, project.get('source_code_path', ''))
     datasets_root = _safe_project_domain_path(domain_slug, project.get('datasets_path', ''))
     if not source_root or not source_root.is_dir():
@@ -6097,14 +6109,15 @@ def phonepe_payment_callback(request):
 
 
 def project_domain(request, domain_slug):
-    if domain_slug != 'federated-engineering-and-federated-learning':
+    canonical_domain_slug = _canonical_project_domain_slug(domain_slug)
+    if canonical_domain_slug != FEFL_DOMAIN_SLUG:
         return projects_removed(request)
-    domain_name = PROJECT_DOMAINS[domain_slug]
-    domain_projects = _load_domain_projects(domain_slug)
+    domain_name = PROJECT_DOMAINS[canonical_domain_slug]
+    domain_projects = _load_domain_projects(canonical_domain_slug)
     support_context = (
-        _receipt_support_context(request, domain_slug, domain_projects[0])
+        _receipt_support_context(request, canonical_domain_slug, domain_projects[0])
         if domain_projects
-        else _receipt_support_context(request)
+        else _receipt_support_context(request, canonical_domain_slug)
     )
     return render(request, 'dashboard/project_domain.html', {
         'domain_name': domain_name,
@@ -6117,14 +6130,25 @@ def project_domain(request, domain_slug):
 
 
 def project_detail(request, domain_slug, project_slug):
-    if domain_slug != 'federated-engineering-and-federated-learning':
+    canonical_domain_slug = _canonical_project_domain_slug(domain_slug)
+    if canonical_domain_slug != FEFL_DOMAIN_SLUG:
         return projects_removed(request)
-    project = _get_domain_project(domain_slug, project_slug)
+    project = _get_domain_project(canonical_domain_slug, project_slug)
+    if project_slug == 'engineeringcollege-project':
+        return render(request, 'dashboard/controlled_feature_generation_project.html', {
+            'domain_name': PROJECT_DOMAINS[canonical_domain_slug],
+            'domain_slug': domain_slug,
+            'project': project,
+            'project_source_download_url': reverse(
+                'dashboard:download_project_source_code',
+                args=[domain_slug, project_slug],
+            ),
+        })
     is_executable_project = (
         project_slug == 'scalable-interpretable-privacy-preserving-feature-engineering'
     )
     return render(request, 'dashboard/project_detail.html', {
-        'domain_name': PROJECT_DOMAINS[domain_slug],
+        'domain_name': PROJECT_DOMAINS[canonical_domain_slug],
         'domain_slug': domain_slug,
         'project': project,
         'academic_folders': [],
@@ -6142,8 +6166,18 @@ def project_detail(request, domain_slug, project_slug):
             reverse('dashboard:federated_project_sample_csv')
             if is_executable_project else None
         ),
-        **_receipt_support_context(request, domain_slug, project),
+        **_receipt_support_context(request, canonical_domain_slug, project),
     })
+
+
+def redirect_software_engineering_project(request):
+    """Move the former project URL to the FEFL project page requested by the user."""
+    return redirect(
+        'dashboard:project_detail',
+        'FEFL',
+        'engineeringcollege-project',
+        permanent=True,
+    )
 
 
 def data_mining_project_detail_by_title(request, project_title):

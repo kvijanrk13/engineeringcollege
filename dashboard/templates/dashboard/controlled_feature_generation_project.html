@@ -1,0 +1,80 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ project.name }}</title>
+  <style>
+    :root{--ink:#172c43;--muted:#52677b;--navy:#123758;--blue:#2376a8;--teal:#27846c;--gold:#bb8534;--line:#d9e3ec;--bg:#f5f8fb;--card:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}main{width:min(1100px,100% - 30px);margin:28px auto 60px}.back{color:#176887;font-weight:700;text-decoration:none}.hero{margin-top:18px;padding:30px;border-radius:22px;background:linear-gradient(130deg,#123758,#226985);color:#fff;box-shadow:0 15px 30px #12375820}.hero .eyebrow{text-transform:uppercase;letter-spacing:.11em;font-size:.78rem;color:#9de2df;font-weight:800}.hero h1{max-width:900px;margin:8px 0 12px;font-size:clamp(2rem,5vw,3.45rem);line-height:1.07}.hero p{max-width:850px;margin:0;color:#e5f2f5}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}.chip{padding:5px 9px;border-radius:99px;background:#ffffff1a;border:1px solid #ffffff30;font-size:.78rem}.notice{margin:18px 0;padding:14px 17px;border-left:4px solid var(--gold);border-radius:0 12px 12px 0;background:#fff8e9;color:#604b26}.card{margin:16px 0;padding:22px;border:1px solid var(--line);border-radius:17px;background:var(--card);box-shadow:0 8px 22px #183e560a}.card h2{margin:0 0 8px;color:var(--navy);font-size:1.35rem}.card h3{color:#1b5875}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.control label{display:block;margin-bottom:5px;font-size:.89rem;font-weight:750;color:#29485f}.control input,.control select{width:100%;min-height:42px;padding:9px 11px;border:1px solid #c7d7e0;border-radius:9px;background:white;color:var(--ink);font:inherit}.control select[multiple]{min-height:145px}.help{display:block;margin-top:5px;color:var(--muted);font-size:.79rem}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:15px}.button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;padding:11px 16px;background:var(--blue);color:white;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}.button.secondary{background:#edf5f7;color:#1c5b77;border:1px solid #cbdfe6}.button:disabled{opacity:.6;cursor:wait}.status{min-height:1.5em;margin:11px 0 0;color:#315a70;font-weight:650}.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}.stat{padding:13px;border-radius:11px;background:#edf5f7;border:1px solid #d7e6eb}.stat span{display:block;color:var(--muted);font-size:.77rem}.stat strong{display:block;color:#1a5875;font-size:1.18rem;overflow-wrap:anywhere}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.87rem}th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#edf4f7;color:#1d4f68}code,pre{font-family:Consolas,"Courier New",monospace}pre{overflow:auto;padding:13px;border-radius:10px;background:#102638;color:#e9f2f5;font-size:.82rem}.two{display:grid;grid-template-columns:1fr 1fr;gap:13px}.method{padding:15px;border:1px solid var(--line);border-radius:12px;background:#f9fbfc}.method b{color:#1b5975}.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0;list-style:none}.modules li{padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fbfc}.modules code{display:block;color:#1b5975;font-weight:700;margin-bottom:4px}.small{color:var(--muted);font-size:.83rem}.pill{display:inline-block;margin:3px;padding:4px 8px;border-radius:7px;background:#e8f2f7;color:#225b78;font-size:.75rem;font-weight:750}details{margin-top:10px}summary{cursor:pointer;font-weight:750;color:#1d5b77}.privacy{padding:13px;border-radius:10px;background:#eef7f4;color:#245b47}
+    @media(max-width:720px){main{width:min(100% - 20px,1100px)}.hero{padding:22px}.grid,.two{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:1fr}th,td{min-width:115px}}
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="{% url 'dashboard:project_domain' domain_slug %}">&larr; {{ domain_name }} projects</a>
+  <header class="hero">
+    <div class="eyebrow">Executable research demonstrator</div>
+    <h1>{{ project.name }}</h1>
+    <p>Generate candidate features from a numeric CSV and inspect two manuscript-inspired filters: Route K conditional randomization with e-BH, and Route D data-splitting mirror statistics.</p>
+    <div class="chips"><span class="chip">Derived-feature null</span><span class="chip">Route K / e-BH</span><span class="chip">Route D / mirror</span><span class="chip">Browser-local CSV</span></div>
+    <div class="actions"><a class="button secondary" href="{{ project_source_download_url }}">Download project modules and sample data</a></div>
+  </header>
+
+  <p class="notice"><b>Scope:</b> this is a reproducible educational prototype, not a proof of the manuscript's theorems. Route K estimates a conditional sampler by linear regression and residual resampling, so its exact-sampler finite-sample guarantee does not apply. Route D uses simple ridge nuisance regressions; its asymptotic assumptions are not verified. Federation, provenance tracking, and differential privacy are future extensions in Objective 1, not implemented here.</p>
+
+  <section class="card" aria-labelledby="run-title">
+    <h2 id="run-title">Run a dataset</h2>
+    <p>Choose a labeled CSV. The file is parsed and analyzed in your browser; its rows are not sent to the Django server or saved by this page.</p>
+    <div class="grid">
+      <div class="control"><label for="cfg-dataset">CSV dataset</label><input id="cfg-dataset" type="file" accept=".csv,text/csv"><span class="help">UTF-8 CSV, up to 1 MB and 5,000 rows; complete numeric columns only.</span><div class="help" id="cfg-file-summary">No dataset loaded.</div></div>
+      <div class="control"><label for="cfg-target">Target column</label><select id="cfg-target"><option value="">Load a CSV first</option></select><span class="help">The target must be a numeric outcome with at least two distinct values.</span></div>
+      <div class="control"><label for="cfg-features">Input columns</label><select id="cfg-features" multiple size="6"></select><span class="help">Choose 2 to 6 numeric columns; Ctrl-click or Command-click to change multiple selections.</span></div>
+      <div class="control"><label for="cfg-route">Filter route</label><select id="cfg-route"><option value="D">Route D: data-splitting mirror</option><option value="K">Route K: conditional randomization and e-BH</option></select><span class="help">Route K uses an approximate conditional sampler in this prototype.</span></div>
+      <div class="control"><label for="cfg-q">Nominal FDR q</label><select id="cfg-q"><option value="0.05">0.05</option><option value="0.10" selected>0.10</option><option value="0.15">0.15</option><option value="0.20">0.20</option></select><span class="help">q is the target expected false-discovery fraction under the method's assumptions.</span></div>
+      <div class="control" id="cfg-resamples-field"><label for="cfg-resamples">Route K conditional resamples</label><input id="cfg-resamples" type="number" min="20" max="200" step="1" value="99"><span class="help">20 to 200; more resamples improve e-value resolution but increase runtime.</span></div>
+      <div class="control"><label for="cfg-seed">Random seed</label><input id="cfg-seed" type="number" min="0" max="2147483647" step="1" value="42"><span class="help">Reuse a seed to reproduce the same split and resampling sequence.</span></div>
+    </div>
+    <div class="actions"><button class="button" id="cfg-run" type="button">Generate and filter features</button><a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/sample_training.csv' %}" download>Download synthetic sample CSV</a></div>
+    <p class="status" id="cfg-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="cfg-results" aria-labelledby="result-title" hidden>
+    <h2 id="result-title">Run output</h2>
+    <p>The list shows candidates selected by the chosen filter. A single dataset does not reveal the true FDR because its null/nonnull labels are unknown.</p>
+    <div class="stat-grid"><div class="stat"><span>Filter</span><strong id="cfg-summary-route"></strong></div><div class="stat"><span>Candidates tested</span><strong id="cfg-summary-pool"></strong></div><div class="stat"><span>Selected candidates</span><strong id="cfg-summary-selected"></strong></div><div class="stat"><span>Nominal q</span><strong id="cfg-summary-q"></strong></div></div>
+    <div class="scroll"><table><thead><tr><th>Generated feature</th><th>Formula</th><th>Parent columns</th><th>e-value or mirror</th></tr></thead><tbody id="cfg-feature-results"></tbody></table></div>
+    <p id="cfg-empty" class="small" hidden>No candidates crossed the selected threshold in this run. That is a valid possible output.</p>
+    <p class="notice" id="cfg-guarantee"></p>
+    <details><summary>Show data split and run parameters</summary><pre id="cfg-split"></pre></details>
+    <div class="actions"><button class="button secondary" id="cfg-download-report" type="button">Download JSON report</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Modules and methods</h2>
+    <ul class="modules">
+      <li><code>csv.mjs</code>CSV shape, numeric-value, target, and feature validation.</li>
+      <li><code>features.mjs</code>Bounded raw, square, signed-log, product, sum, and ratio candidate generation.</li>
+      <li><code>math.mjs</code>Seeded splits, ridge nuisance prediction, median absolute deviation, and partial-statistic scaling.</li>
+      <li><code>route_k.mjs</code>Approximate conditional parent-block resampling, symmetric centering, e-values, and e-BH.</li>
+      <li><code>route_d.mjs</code>Cross-fitted partial associations, mirror statistics, and the mirror threshold.</li>
+      <li><code>app.mjs</code>Browser interface, report rendering, and JSON export.</li>
+    </ul>
+    <div class="two">
+      <article class="method"><h3>Route K formulas</h3><p>For each candidate, use <code>T(b) = n^-1 sum_i (Y_i - g(X_-P,i))(f_i(b) - mean_b f_i(b))</code>. Build <code>e = (M+1)h(T(0)) / sum_b h(T(b))</code>, where <code>h(t)=exp(lambda*abs(t)/MAD)</code>; cap at <code>m/q</code> and apply e-BH: select the largest k with <code>e_(k) &gt;= m/(qk)</code>.</p></article>
+      <article class="method"><h3>Route D formulas</h3><p>Compute partial statistics <code>T(1)</code> and <code>T(2)</code> on two halves. Form <code>M = sign(T(1)T(2)) (abs(T(1))+abs(T(2)))</code>. Select positive mirrors beyond the smallest threshold t satisfying <code>(1 + count(M &lt;= -t)) / max(1,count(M &gt;= t)) &lt;= q</code>.</p></article>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What this says about Objective 1</h2>
+    <p><b>Objective 1:</b> To develop a federated feature generation framework with provenance tracking, false-discovery-rate control, and differential privacy.</p>
+    <p>This runnable project demonstrates candidate generation and the mechanics of two FDR filters on one labeled dataset. It does not implement a federation among institutions, does not record a complete provenance ledger, and does not apply differential privacy. Those parts need separate implementation and a joint validity analysis before the full objective can be claimed.</p>
+    <p class="privacy">Input protection in this demo: the selected CSV is read in browser memory and is not transmitted. This local processing behavior is not a differential-privacy guarantee.</p>
+  </section>
+  <p class="small">Manuscript: SNCS-D-26-11063, “Controlled Feature Generation: False-Discovery-Rate Control for Automatically Generated Features Consumed by Gradient-Boosted Trees and Tabular Foundation Models.” This software is an educational, paper-informed prototype; its results do not validate the paper's assumptions on user data.</p>
+</main>
+<script type="module" src="{% static 'dashboard/controlled_feature_generation/app.mjs' %}"></script>
+</body>
+</html>

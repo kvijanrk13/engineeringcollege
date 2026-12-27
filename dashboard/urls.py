@@ -25,6 +25,39 @@ urlpatterns = [
     path('mobile-dashboard/', views.mobile_dashboard, name='mobile_dashboard'),
     path('home/', views.home, name='home'),
     path('projects/', views.projects, name='projects'),
+    # The former software-engineering project now lives in the FEFL project catalog.
+    path(
+        'projects/software-engineering/engineeringcollege-project/',
+        views.redirect_software_engineering_project,
+        name='software_engineering_project_redirect',
+    ),
+    path(
+        'projects/FEFL/scalable-interpretable-privacy-preserving-feature-engineering/execute/',
+        views.execute_federated_project,
+        {'project_slug': 'scalable-interpretable-privacy-preserving-feature-engineering'},
+        name='federated_project_execute',
+    ),
+    path(
+        'projects/FEFL/scalable-interpretable-privacy-preserving-feature-engineering/sample.csv',
+        views.download_federated_sample_csv,
+        name='federated_project_sample_csv',
+    ),
+    path(
+        'projects/FEFL/scalable-interpretable-privacy-preserving-feature-engineering/source.zip',
+        views.download_project_source_code,
+        {
+            'domain_slug': 'FEFL',
+            'project_slug': 'scalable-interpretable-privacy-preserving-feature-engineering',
+        },
+        name='federated_project_source_code',
+    ),
+    path(
+        'projects/<slug:domain_slug>/<slug:project_slug>/source.zip',
+        views.download_project_source_code,
+        name='download_project_source_code',
+    ),
+    path('projects/<slug:domain_slug>/<slug:project_slug>/', views.project_detail, name='project_detail'),
+    path('projects/<slug:domain_slug>/', views.project_domain, name='project_domain'),
     path('nba-accreditation/', views.nba_accreditation, name='nba_accreditation'),
     path('nba-login/', views.nba_login, name='nba_login'),
     path('nba-criterion/<int:criterion_no>/', views.nba_criterion_form, name='nba_criterion_form'),
