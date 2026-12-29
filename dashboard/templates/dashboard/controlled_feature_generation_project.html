@@ -124,6 +124,10 @@
     <p class="privacy">Input protection in this demo: the selected CSV is read in browser memory and is not transmitted. This local processing behavior is not a differential-privacy guarantee.</p>
   </section>
   <p class="small">Manuscript: SNCS-D-26-11063, “Controlled Feature Generation: False-Discovery-Rate Control for Automatically Generated Features Consumed by Gradient-Boosted Trees and Tabular Foundation Models.” This software is an educational, paper-informed prototype; its results do not validate the paper's assumptions on user data.</p>
+  <section class="card" aria-labelledby="panel-title">
+    <h2 id="panel-title">Controlled feature generation panel</h2>
+    <iframe src="{% static 'dashboard/controlled_feature_generation_panel/index.html' %}" style="width:100%;height:90vh;border:0" title="Controlled feature generation panel"></iframe>
+  </section>
 </main>
 <script>
   const presentationWindow = document.getElementById('presentation-window');
