@@ -13,9 +13,17 @@
     .button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;padding:11px 16px;background:#2376a8;color:white;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}
     .button.secondary{background:#edf5f7;color:#1c5b77;border:1px solid #cbdfe6}
     iframe{width:100%;border:0;border-radius:12px}
-    #review5-preview:fullscreen{position:fixed;inset:0;z-index:9999;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff}
-    #review5-preview:fullscreen .review5-frame{flex:1;height:auto!important;max-height:none!important;border-radius:0}
-    #review5-preview:fullscreen .preview-controls{flex:0 0 auto;text-align:right}
+    .slide-player{display:flex;flex-direction:column;gap:10px;overflow:hidden;border-radius:12px;background:#101820;padding:10px}
+    .slide-stage{display:grid;place-items:center;aspect-ratio:16/9;min-height:300px;background:#080d12}
+    .slide-image{display:block;width:100%;height:100%;object-fit:contain}
+    .slide-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+    .slide-controls .slide-count{min-width:76px;color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+    .slide-controls .slide-spacer{flex:1}
+    .slide-controls button:disabled{opacity:.5;cursor:default}
+    .slide-hint{margin:6px 0 0;color:#536b80;font-size:.9rem}
+    .slide-player:fullscreen{position:fixed;inset:0;z-index:9999;box-sizing:border-box;width:100vw;height:100vh;border-radius:0;padding:12px}
+    .slide-player:fullscreen .slide-stage{flex:1;min-height:0;aspect-ratio:auto}
+    @media(max-width:600px){.slide-stage{min-height:220px}.slide-controls .slide-spacer{display:none}}
   </style>
 </head>
 <body>
@@ -25,10 +33,17 @@
 
   <section>
     <h2>Review 5 presentation</h2>
-    <div id="review5-preview">
-      <div class="preview-controls"><button class="button secondary" id="review5-fullscreen" type="button" aria-controls="review5-preview" aria-pressed="false">Full screen</button></div>
-      <iframe class="review5-frame" src="{% url 'dashboard:review_5_preview_pdf' %}" style="height:70vh;max-height:780px" title="Review 5 presentation"></iframe>
+    <div class="slide-player" id="review5-slide-player" tabindex="0" aria-label="Review 5 slide viewer">
+      <div class="slide-stage"><img class="slide-image" id="review5-slide-image" src="{% static 'dashboard/controlled_feature_generation_slides/slide-01.png' %}" alt="Review 5 slide 1 of 22"></div>
+      <div class="slide-controls">
+        <button class="button secondary" id="review5-previous" type="button" aria-label="Previous slide">Previous</button>
+        <span class="slide-count" id="review5-slide-count" aria-live="polite">1 / 22</span>
+        <button class="button secondary" id="review5-next" type="button" aria-label="Next slide">Next</button>
+        <span class="slide-spacer"></span>
+        <button class="button secondary" id="review5-fullscreen" type="button" aria-controls="review5-slide-player" aria-pressed="false">Full screen</button>
+      </div>
     </div>
+    <p class="slide-hint">Click the viewer, then use ←/→, Page Up/Down, Home/End, or the buttons to move through the slides. Press Esc to leave full screen.</p>
     <p><a class="button" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pptx' %}" download>Download PPTX</a> <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pptx' %}" target="_blank" rel="noopener">Open PPTX</a></p>
   </section>
 
@@ -46,23 +61,82 @@
 </main>
 <script>
 (() => {
-  const preview = document.getElementById('review5-preview');
+  const player = document.getElementById('review5-slide-player');
+  const image = document.getElementById('review5-slide-image');
+  const count = document.getElementById('review5-slide-count');
+  const previous = document.getElementById('review5-previous');
+  const next = document.getElementById('review5-next');
   const button = document.getElementById('review5-fullscreen');
+  const slides = [
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-01.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-02.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-03.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-04.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-05.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-06.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-07.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-08.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-09.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-10.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-11.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-12.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-13.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-14.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-15.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-16.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-17.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-18.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-19.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-20.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-21.png' %}",
+    "{% static 'dashboard/controlled_feature_generation_slides/slide-22.png' %}"
+  ];
+  let current = 0;
+
+  const showSlide = (index) => {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    image.src = slides[current];
+    image.alt = `Review 5 slide ${current + 1} of ${slides.length}`;
+    count.textContent = `${current + 1} / ${slides.length}`;
+    previous.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+  };
+
+  previous.addEventListener('click', () => showSlide(current - 1));
+  next.addEventListener('click', () => showSlide(current + 1));
 
   const updateButton = () => {
-    const isFullscreen = document.fullscreenElement === preview;
+    const isFullscreen = document.fullscreenElement === player;
     button.textContent = isFullscreen ? 'Exit full screen' : 'Full screen';
     button.setAttribute('aria-pressed', String(isFullscreen));
   };
 
   button.addEventListener('click', async () => {
-    if (document.fullscreenElement === preview) {
+    if (document.fullscreenElement === player) {
       await document.exitFullscreen();
-    } else if (preview.requestFullscreen) {
-      await preview.requestFullscreen();
+    } else if (player.requestFullscreen) {
+      await player.requestFullscreen();
     }
   });
 
+  document.addEventListener('keydown', (event) => {
+    if (!player.contains(event.target) && document.fullscreenElement !== player) return;
+    if (['ArrowRight', 'PageDown', ' '].includes(event.key)) {
+      event.preventDefault();
+      showSlide(current + 1);
+    } else if (['ArrowLeft', 'PageUp'].includes(event.key)) {
+      event.preventDefault();
+      showSlide(current - 1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      showSlide(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      showSlide(slides.length - 1);
+    }
+  });
+
+  showSlide(0);
   document.addEventListener('fullscreenchange', updateButton);
 })();
 </script>

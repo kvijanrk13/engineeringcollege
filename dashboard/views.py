@@ -42,14 +42,12 @@ from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.urls import reverse
 from django.core import signing
 from django.utils import timezone
 from django.utils.text import get_valid_filename
 from django_ratelimit.decorators import ratelimit
-from csp.decorators import csp_replace
 import django
 # PDF Generation imports
 from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Image,
@@ -6170,28 +6168,6 @@ def project_detail(request, domain_slug, project_slug):
         ),
         **_receipt_support_context(request, canonical_domain_slug, project),
     })
-
-
-@require_GET
-@csp_replace({'frame-ancestors': ["'self'"]})
-@xframe_options_sameorigin
-def review_5_preview_pdf(request):
-    preview_path = (
-        settings.BASE_DIR
-        / 'dashboard'
-        / 'static'
-        / 'dashboard'
-        / 'controlled_feature_generation'
-        / '2202031102_CSE_Review_5.pdf'
-    )
-    if not preview_path.is_file():
-        raise Http404('Review 5 PDF preview not found.')
-    response = FileResponse(
-        preview_path.open('rb'),
-        content_type='application/pdf',
-    )
-    response['Content-Disposition'] = 'inline; filename="2202031102_CSE_Review_5.pdf"'
-    return response
 
 
 def redirect_software_engineering_project(request):

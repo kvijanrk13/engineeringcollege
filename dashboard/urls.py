@@ -56,11 +56,6 @@ urlpatterns = [
         views.download_project_source_code,
         name='download_project_source_code',
     ),
-    path(
-        'projects/FEFL/engineeringcollege-project/review-5-preview.pdf',
-        views.review_5_preview_pdf,
-        name='review_5_preview_pdf',
-    ),
     path('projects/<slug:domain_slug>/<slug:project_slug>/', views.project_detail, name='project_detail'),
     path('projects/<slug:domain_slug>/', views.project_domain, name='project_domain'),
     path('nba-accreditation/', views.nba_accreditation, name='nba_accreditation'),
