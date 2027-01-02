@@ -13,6 +13,9 @@
     .button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;padding:11px 16px;background:#2376a8;color:white;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}
     .button.secondary{background:#edf5f7;color:#1c5b77;border:1px solid #cbdfe6}
     iframe{width:100%;border:0;border-radius:12px}
+    #review5-preview:fullscreen{position:fixed;inset:0;z-index:9999;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff}
+    #review5-preview:fullscreen .review5-frame{flex:1;height:auto!important;max-height:none!important;border-radius:0}
+    #review5-preview:fullscreen .preview-controls{flex:0 0 auto;text-align:right}
   </style>
 </head>
 <body>
@@ -22,7 +25,10 @@
 
   <section>
     <h2>Review 5 presentation</h2>
-    <iframe src="{% url 'dashboard:review_5_preview_pdf' %}" style="height:70vh;max-height:780px" title="Review 5 presentation"></iframe>
+    <div id="review5-preview">
+      <div class="preview-controls"><button class="button secondary" id="review5-fullscreen" type="button" aria-controls="review5-preview" aria-pressed="false">Full screen</button></div>
+      <iframe class="review5-frame" src="{% url 'dashboard:review_5_preview_pdf' %}" style="height:70vh;max-height:780px" title="Review 5 presentation"></iframe>
+    </div>
     <p><a class="button" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pptx' %}" download>Download PPTX</a> <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation/2202031102_CSE_Review_5.pptx' %}" target="_blank" rel="noopener">Open PPTX</a></p>
   </section>
 
@@ -38,5 +44,27 @@
     <p><a class="button" href="{% static 'dashboard/controlled_feature_generation_panel/CFG_manuscript_discussion_notes_chronological.pdf' %}" target="_blank" rel="noopener">Open discussion notes PDF</a> <a class="button secondary" href="{% static 'dashboard/controlled_feature_generation_panel/CFG_manuscript_discussion_notes_chronological.pdf' %}" download>Download PDF</a></p>
   </section>
 </main>
+<script>
+(() => {
+  const preview = document.getElementById('review5-preview');
+  const button = document.getElementById('review5-fullscreen');
+
+  const updateButton = () => {
+    const isFullscreen = document.fullscreenElement === preview;
+    button.textContent = isFullscreen ? 'Exit full screen' : 'Full screen';
+    button.setAttribute('aria-pressed', String(isFullscreen));
+  };
+
+  button.addEventListener('click', async () => {
+    if (document.fullscreenElement === preview) {
+      await document.exitFullscreen();
+    } else if (preview.requestFullscreen) {
+      await preview.requestFullscreen();
+    }
+  });
+
+  document.addEventListener('fullscreenchange', updateButton);
+})();
+</script>
 </body>
 </html>
